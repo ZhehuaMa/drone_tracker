@@ -85,6 +85,25 @@ sudo systemctl start lightdm
 
 OFF is insufficient for desktop restoration: the process retains HDMI, and continuous-camera mode also retains capture. Stop the service or node and confirm resource release first. OSD initialization failure fails node initialization. Runtime display failure disables display while healthy tracking/ROS output continues; recovery requires restart.
 
+## Display a test box
+
+`osd_hdmi_probe` is a test executable from the RK3576 build with HDMI and tests enabled. Use it to check whether the box is readable on the actual screen. The probe needs exclusive use of the display. Its live mode also needs exclusive use of the configured camera.
+
+- `osd_hdmi_probe 120 1` displays the generated test pattern and a moving box in one 120-second window. It leaves the camera unopened. Without arguments, it runs two three-second windows.
+- `osd_hdmi_probe 120 1 --camera /opt/drone_tracker/config/camera.yaml` shows live camera video and one moving green box. The timer starts with the first usable camera frame. This option requires the full RK3576 test build. The HDMI-only standalone build supports the generated pattern.
+
+Run the executable from its build output on the board. If the tracker service is running, release its devices before starting the probe and restart the service when the probe exits.
+
+```bash
+sudo systemctl stop drone-tracker.service
+sudo ./osd_hdmi_probe 120 1 --camera /opt/drone_tracker/config/camera.yaml
+sudo systemctl start drone-tracker.service
+```
+
+The probe reads `video_source` and the `mv_camera` capture settings from the supplied YAML. It uses the HDMI backend defaults of `/dev/dri/card0`, `HDMI-A-1`, and 720×480 at 60 Hz. The box stays on HDMI. The probe does not run tracking or detection, publish observations, subscribe to telemetry, or record video or ROS messages.
+
+After each timed window, the probe clears the box and holds the last displayed image for five seconds. Press Ctrl+C for early shutdown. The probe releases its devices on exit. A bad configuration or camera failure is reported as an error.
+
 ## Video, tracking, and control
 
 Continuous preview applies to RK3576 ROS camera input with `osd.enabled=true`, for both render paths. Startup initializes parameters, models, message interfaces, and display before opening capture. The screen starts with black waiting video and available telemetry until a qualified frame arrives.

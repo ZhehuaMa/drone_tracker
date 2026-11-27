@@ -1,0 +1,147 @@
+2026-11-23T17:45:00+08:00
+hzhy
+HZ-RK3576_WuKong Board
+PRETTY_NAME="Ubuntu 22.04.5 LTS"
+Linux 6.1.141-rt36 #21 SMP PREEMPT_RT Fri Sep 18 13:23:33 CST 2026 aarch64
+               total        used        free      shared  buff/cache   available
+内存：       3903         250         101          28        3552        3582
+交换：          0           0           0
+文件系统        大小  已用  可用 已用% 挂载点
+/dev/root        57G   54G  550M  100% /
+tmpfs           2.0G  812K  2.0G    1% /tmp
+gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
+ldd (Ubuntu GLIBC 2.35-0ubuntu3.15) 2.35
+deployment=/opt/drone_tracker/releases/bundle-20261029T063135Z-33352
+/opt/drone_tracker/current/lib/drone_tracker/drone_tracker_node
+5179ca225955c03efaa1494fdf0f9cd1e1d0b9ff3ce9e99efee126b37825a186  /opt/drone_tracker/current/lib/drone_tracker/drone_tracker_node
+bd988d875d03cb88376ddb08fb1da019db818c515567ca13e780b604c70457b3  /opt/drone_tracker/config/camera.yaml
+a810be21745e48dd33514081ea13838173fcf615afbbb42703161c2ce3fc1add  /tmp/osd-hdmi-probe-check.1L9TBOO2/osd_hdmi_probe
+/tmp/osd-hdmi-probe-check.1L9TBOO2/osd_hdmi_probe: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (GNU/Linux), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, BuildID[sha1]=2396fdf2d096c111e934177adfcb3cf96f76582d, for GNU/Linux 3.7.0, not stripped
+	linux-vdso.so.1 (0x0000007fab27b000)
+	libdrm.so.2 => /lib/aarch64-linux-gnu/libdrm.so.2 (0x0000007fab130000)
+	librga.so.2 => /lib/aarch64-linux-gnu/librga.so.2 (0x0000007fab0e0000)
+	libopencv_imgproc.so.4.5d => /lib/aarch64-linux-gnu/libopencv_imgproc.so.4.5d (0x0000007faad70000)
+	libopencv_core.so.4.5d => /lib/aarch64-linux-gnu/libopencv_core.so.4.5d (0x0000007faaae0000)
+	libyaml-cpp.so.0.7 => /lib/aarch64-linux-gnu/libyaml-cpp.so.0.7 (0x0000007faaa90000)
+	libstdc++.so.6 => /lib/aarch64-linux-gnu/libstdc++.so.6 (0x0000007faa860000)
+	libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000007faa7c0000)
+	libgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000007faa790000)
+	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000007faa5e0000)
+	/lib/ld-linux-aarch64.so.1 (0x0000007fab230000)
+	libpthread.so.0 => /lib/aarch64-linux-gnu/libpthread.so.0 (0x0000007faa5c0000)
+	libz.so.1 => /lib/aarch64-linux-gnu/libz.so.1 (0x0000007faa590000)
+	libtbb.so.2 => /lib/aarch64-linux-gnu/libtbb.so.2 (0x0000007faa550000)
+MainPID=15558
+ActiveState=active
+FragmentPath=/etc/systemd/system/drone-tracker.service
+
+MainPID=0
+ActiveState=inactive
+FragmentPath=/lib/systemd/system/lightdm.service
+
+MainPID=0
+ActiveState=inactive
+FragmentPath=
+crw-rw---- 1 root video  251,   0  7月 29 21:41 /dev/dma_heap/system
+crw-rw---- 1 root video  226,   0  7月 29 21:41 /dev/dri/card0
+crw-rw---- 1 root render 226, 128  7月 29 21:41 /dev/dri/renderD128
+crw-rw---- 1 root render 226, 129  7月 29 21:41 /dev/dri/renderD129
+crw-rw---- 1 root video  248,   2  7月 29 21:41 /dev/media2
+crw-rw---- 1 root video   10, 123  7月 29 21:41 /dev/rga
+crw-rw---- 1 root video   81,  22  7月 29 21:41 /dev/video22
+/sys/devices/platform/display-subsystem
+/sys/devices/platform/27700000.npu
+RKNPU driver: v0.9.8
+d31fc19c85b85f6091b2bd0f6af9d962d5264a4e410bfb536402ec92bac738e8  /usr/lib/librknnrt.so
+librknnrt version: 2.3.2 (429f97ae6b@2025-04-09T09:09:27)
+             command   pid dev master a   uid      magic
+     drone_tracker_n 15606   0   y    y     0          0
+connected
+720x480
+720x480
+720x480
+720x480
+720x480
+65d5d9ee456cb46c13dfdf7d8e248d0079a6d9af18bae10d90b4137903d136de  /sys/class/drm/card0-HDMI-A-1/edid
+camera identity from existing config
+    mv_camera:
+      sensor_model: sc233hgs
+      capture_mode: continuous
+      trigger_rate_hz: 0.0
+      media_device: /dev/media2
+      sensor_entity: m00_b_sc233hgs 0-0030
+      buffer_count: 4
+      width_px: 1920
+      height_px: 1200
+      fps: 60
+      output_width_px: 0
+      output_height_px: 0
+      flip: false
+      mirror: false
+      pixel_size_um: 3.0
+      focal_length_mm: 4.0
+      flip: invalid-boolean
+missing-option-value command: strace -f -e trace=open\,openat\,openat2 -o /tmp/osd-hdmi-probe-check.1L9TBOO2/missing-option-value.trace /tmp/osd-hdmi-probe-check.1L9TBOO2/osd_hdmi_probe --camera
+usage: osd_hdmi_probe [seconds_per_open: 1..3600] [openings: 1..20] [--camera <camera.yaml>]
+missing-option-value exit=1 expected=1
+usage: osd_hdmi_probe [seconds_per_open: 1..3600] [openings: 1..20] [--camera <camera.yaml>]
+missing-config command: strace -f -e trace=open\,openat\,openat2 -o /tmp/osd-hdmi-probe-check.1L9TBOO2/missing-config.trace /tmp/osd-hdmi-probe-check.1L9TBOO2/osd_hdmi_probe --camera /tmp/osd-hdmi-probe-check.1L9TBOO2/nonexistent.yaml
+Invalid camera configuration /tmp/osd-hdmi-probe-check.1L9TBOO2/nonexistent.yaml: bad file: /tmp/osd-hdmi-probe-check.1L9TBOO2/nonexistent.yaml
+missing-config exit=1 expected=1
+Invalid camera configuration /tmp/osd-hdmi-probe-check.1L9TBOO2/nonexistent.yaml: bad file: /tmp/osd-hdmi-probe-check.1L9TBOO2/nonexistent.yaml
+invalid-config command: strace -f -e trace=open\,openat\,openat2 -o /tmp/osd-hdmi-probe-check.1L9TBOO2/invalid-config.trace /tmp/osd-hdmi-probe-check.1L9TBOO2/osd_hdmi_probe --camera /tmp/osd-hdmi-probe-check.1L9TBOO2/invalid-camera.yaml
+Invalid camera configuration /tmp/osd-hdmi-probe-check.1L9TBOO2/invalid-camera.yaml: yaml-cpp: error at line 79, column 13: bad conversion
+invalid-config exit=1 expected=1
+Invalid camera configuration /tmp/osd-hdmi-probe-check.1L9TBOO2/invalid-camera.yaml: yaml-cpp: error at line 79, column 13: bad conversion
+Invalid camera argument device open count=0
+systemctl_stop exit=0
+released after tracker stop
+generated command: timeout 25s strace -f -e trace=open\,openat\,openat2 -o /tmp/osd-hdmi-probe-check.1L9TBOO2/generated.trace /tmp/osd-hdmi-probe-check.1L9TBOO2/osd_hdmi_probe
+OSD exclusive DRM ownership verified: device=/dev/dri/card0 pid=15776 owner_tid=15777 master=y clients=1 evidence=/sys/kernel/debug/dri/0/clients
+rga_api version 1.10.5_[9]
+OSD HDMI HDMI-A-1 720x480 refresh_hz=60
+reopen=0 submitted=20 replaced=0 displayed=20 refreshes=83
+OSD exclusive DRM ownership verified: device=/dev/dri/card0 pid=15776 owner_tid=15779 master=y clients=1 evidence=/sys/kernel/debug/dri/0/clients
+OSD HDMI HDMI-A-1 720x480 refresh_hz=60
+reopen=1 submitted=20 replaced=0 displayed=20 refreshes=83
+generated exit=0 expected=0
+Generated input camera-device open count=0
+released after generated
+camera command: timeout 30s /tmp/osd-hdmi-probe-check.1L9TBOO2/osd_hdmi_probe 5 2 --camera /opt/drone_tracker/config/camera.yaml
+OSD exclusive DRM ownership verified: device=/dev/dri/card0 pid=15787 owner_tid=15788 master=y clients=1 evidence=/sys/kernel/debug/dri/0/clients
+rga_api version 1.10.5_[9]
+OSD HDMI HDMI-A-1 720x480 refresh_hz=60
+reopen=0 submitted=301 replaced=1 displayed=300 refreshes=346
+OSD exclusive DRM ownership verified: device=/dev/dri/card0 pid=15787 owner_tid=15797 master=y clients=1 evidence=/sys/kernel/debug/dri/0/clients
+OSD HDMI HDMI-A-1 720x480 refresh_hz=60
+reopen=1 submitted=301 replaced=1 displayed=300 refreshes=346
+camera exit=0 expected=0
+released after camera
+interrupt command: /tmp/osd-hdmi-probe-check.1L9TBOO2/osd_hdmi_probe 30 1 --camera /opt/drone_tracker/config/camera.yaml
+interrupt probe_pid=15810 DRM owner_tid=15813 camera+DRM ownership observed at attempt=1
+OSD exclusive DRM ownership verified: device=/dev/dri/card0 pid=15810 owner_tid=15813 master=y clients=1 evidence=/sys/kernel/debug/dri/0/clients
+rga_api version 1.10.5_[9]
+OSD HDMI HDMI-A-1 720x480 refresh_hz=60
+reopen=0 submitted=106 replaced=1 displayed=105 refreshes=108
+interrupt exit=130 expected=130
+released after interrupt
+    video_source: /dev/hdmi-probe-missing-camera
+startup-failure command: timeout 10s strace -f -e trace=open\,openat\,openat2 -o /tmp/osd-hdmi-probe-check.1L9TBOO2/startup-failure.trace /tmp/osd-hdmi-probe-check.1L9TBOO2/osd_hdmi_probe 1 1 --camera /tmp/osd-hdmi-probe-check.1L9TBOO2/missing-camera.yaml
+OSD exclusive DRM ownership verified: device=/dev/dri/card0 pid=15836 owner_tid=15837 master=y clients=1 evidence=/sys/kernel/debug/dri/0/clients
+rga_api version 1.10.5_[9]
+OSD HDMI HDMI-A-1 720x480 refresh_hz=60
+Camera startup failed for /dev/hdmi-probe-missing-camera: /dev/hdmi-probe-missing-camera: /dev/hdmi-probe-missing-camera open capture: No such file or directory
+startup-failure exit=1 expected=1
+Camera startup failed for /dev/hdmi-probe-missing-camera: /dev/hdmi-probe-missing-camera: /dev/hdmi-probe-missing-camera open capture: No such file or directory
+15837 openat(AT_FDCWD, "/dev/dri/card0", O_RDWR|O_CLOEXEC) = 4
+15836 openat(AT_FDCWD, "/dev/hdmi-probe-missing-camera", O_RDWR|O_NONBLOCK|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+released after startup-failure
+systemctl_start exit=0
+service_restored exit=0 initial=active final=active
+             command   pid dev master a   uid      magic
+     drone_tracker_n 15893   0   y    y     0          0
+COMMAND     PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
+drone_tra 15845 root  mem    CHR  81,22           148 /dev/video22
+drone_tra 15845 root  mem    CHR  226,0           215 /dev/dri/card0
+drone_tra 15845 root   17u   CHR  226,0      0t0  215 /dev/dri/card0
+drone_tra 15845 root   38u   CHR  81,22      0t0  148 /dev/video22
