@@ -122,6 +122,8 @@ State values alone do not establish box validity. Repeated jumps and no-result t
 
 Successful initialization or reanchoring resets the filter at the current frame time using the caught-up display box and sets `reset_los=true`. Ordinary tracking measurements correct it with the original floating-point box. YOLO confirmation alone performs no extra correction. Final output prediction uses `ctx.now_us` and `ctx.R_cam_now`.
 
+`reset_los` is therefore the tracker initialization or re-anchor signal, not ordinary YOLO confirmation and not the pose-generation rate reset. It makes the first valid publishable bbox use `Detection2D.id="reanchored"`. The next ordinary valid bbox returns to an empty `id`, so the marker has a one-valid-box lifetime. Invalid and no-target boxes keep both `frame_id` and `id` empty and do not consume a pending marker. If duplicate-time suppression removes the re-anchor pair itself, the marker remains pending for the next valid publishable bbox; a new tracking round clears it.
+
 `display_box` is an integer display box; `realtime_box` is an integer prediction box. `observation_box` retains double-precision prediction and clips it to the actual input image. Internal filter state is not clipped to image boundaries. The ROS node selects observation time according to its time mode. With `publish_prediction` defaulting to `false`, observations are not all extrapolated to current wall-clock time.
 
 LOS means line of sight, the camera-to-target-center direction. `TargetObservationBuilder` constructs paired box and LOS messages in the node. For pixel center `(u,v)`, the ray in camera FLU coordinates is `(1, -(u-cx)/fx, -(v-cy)/fy)`. FLU axes point forward, left, and up.
@@ -129,6 +131,8 @@ LOS means line of sight, the camera-to-target-center direction. `TargetObservati
 Pitch is positive downward; yaw is positive leftward. Angles use radians, `rad`; angular rates use radians per second, `rad/s`. The estimator rotates the previous ray and filtered velocity into the current camera frame before computing direction changes. This compensates the camera's own rotation. Smoothing uses `1-exp(-dt/tau)` with `los.rate_filter_tau` defaulting to `0.12` seconds. Setting it to `0` disables smoothing.
 
 The first sample or a gap exceeding `0.3` seconds starts with zero angular rate. An invalid box, missing/invalid rotation, or successful reanchoring clears rate history. Simulated camera calibration can validate interface behavior but cannot establish physical angular accuracy.
+
+The box marker describes the target-box event only. `/fpv/target_los` keeps its existing `geometry_msgs/msg/TwistStamped` fields and rate-reset behavior; a pose-generation rollback resets pose and LOS rate history without setting or clearing the re-anchor marker.
 
 ## 6. C++ parameter defaults
 

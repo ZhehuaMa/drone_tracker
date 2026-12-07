@@ -17,6 +17,7 @@ public:
     {
         estimator_.reset();
         last_stamp_ns_ = 0;
+        pending_reanchor_ = false;
     }
 
     void resetRates() { estimator_.reset(); }
@@ -29,6 +30,10 @@ public:
     {
         const bool valid_box{box && std::isfinite(box->x) && std::isfinite(box->y)
             && std::isfinite(box->width) && std::isfinite(box->height) && box->width > 0 && box->height > 0};
+        if (valid_box && reset_los)
+        {
+            pending_reanchor_ = true;
+        }
         if (reset_los || !valid_box || !rotation || !TargetLosEstimator::validRotation(*rotation)) {
             estimator_.reset();
         }
@@ -42,6 +47,8 @@ public:
         los.header.stamp = detection.header.stamp;
         if (!valid_box) { return true; }
 
+        detection.id = pending_reanchor_ ? "reanchored" : "";
+        pending_reanchor_ = false;
         detection.header.frame_id = "camera_frame";
         const cv::Point2d center(box->x + box->width / 2.0, box->y + box->height / 2.0);
         detection.bbox.center.position.x = center.x;
@@ -72,6 +79,7 @@ public:
 private:
     TargetLosEstimator estimator_;
     int64_t last_stamp_ns_ = 0;
+    bool pending_reanchor_ = false;
 };
 
 #endif // DRONE_TRACKER_TARGET_OBSERVATION_H

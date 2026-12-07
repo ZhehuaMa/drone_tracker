@@ -799,12 +799,28 @@ void observationEndpoints() {
     require(std::any_of(h.detections.begin(), h.detections.end(), [](const auto &message) {
         return !message.header.frame_id.empty();
     }), "no valid bbox for MAVROS-only test");
+    const auto marked{std::find_if(h.detections.begin(), h.detections.end(), [](const auto &message) {
+        return message.id == "reanchored";
+    })};
+    require(marked != h.detections.end() && marked->header.frame_id == "camera_frame",
+        "valid reanchor box missing marker");
+    const auto ordinary{std::find_if(marked + 1, h.detections.end(), [](const auto &message) {
+        return !message.header.frame_id.empty();
+    })};
+    require(ordinary != h.detections.end() && ordinary->id.empty(), "ordinary box retained marker");
+    require(std::all_of(h.detections.begin(), h.detections.end(), [](const auto &message) {
+        return message.id.empty() || message.id == "reanchored";
+    }), "bbox id outside contract");
+    require(std::all_of(h.detections.begin(), h.detections.end(), [](const auto &message) {
+        return !message.header.frame_id.empty() || message.id.empty();
+    }), "invalid bbox carried marker");
     require(std::all_of(h.observations.begin(), h.observations.end(), [](const auto &message) {
         return message.header.frame_id.empty();
     }), "MAVROS-only input became camera pose");
     h.node->stop(); h.pump(50ms);
     require(h.observations.size() == h.detections.size(), "paired topic counts");
-    require(h.detections.back().header.frame_id.empty() && h.observations.back().header.frame_id.empty(), "OFF valid");
+    require(h.detections.back().header.frame_id.empty() && h.detections.back().id.empty()
+        && h.observations.back().header.frame_id.empty(), "OFF valid");
     for (std::size_t index{}; index < h.detections.size(); ++index) {
         require(h.detections[index].header.stamp == h.observations[index].header.stamp, "paired time mismatch");
     }
