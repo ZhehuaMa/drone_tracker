@@ -190,7 +190,7 @@ drone_tracker_node:
     recording:
       enabled: true
       directory: /var/lib/drone_tracker/recordings
-      bitrate_bps: 12000000
+      bitrate_bps: 90000000
       segment_seconds: 60
       sync_interval_ms: 1000
       max_total_bytes: 21474836480

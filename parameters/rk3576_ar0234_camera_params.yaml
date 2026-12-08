@@ -125,7 +125,7 @@ drone_tracker_node:
     recording:
       enabled: false
       directory: /var/lib/drone_tracker/recordings
-      bitrate_bps: 12000000
+      bitrate_bps: 90000000
       segment_seconds: 60
       sync_interval_ms: 1000  # Only 500, 1000 or 2000; this is not a maximum power-loss window.
       max_total_bytes: 21474836480  # 20 GiB including incomplete sessions and sidecars.

@@ -8,9 +8,11 @@
 
 /** @brief 独立相机录像启动配置；单位为字节、秒及毫秒，不含平台 SDK 类型。 */
 struct CameraRecordingConfig {
+    static constexpr std::int64_t DEFAULT_BITRATE_BPS{90000000};
+
     bool enabled{false};
     std::string directory{"/var/lib/drone_tracker/recordings"};
-    std::int64_t bitrate_bps{12000000};
+    std::int64_t bitrate_bps{DEFAULT_BITRATE_BPS};
     int segment_seconds{60};
     int sync_interval_ms{1000};
     std::uint64_t max_total_bytes{21474836480ULL};

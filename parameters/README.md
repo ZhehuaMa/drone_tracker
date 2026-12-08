@@ -15,6 +15,10 @@ invalid stamps. Use `bag.observations.max_hz` for the bbox/LOS pair. All recordi
 settings require restart. See the [session recording guide](../docs/operations/RK3576_SESSION_RECORDING.md)
 for the catalog, protected events, image byte limits, queue limits and storage policy.
 
+`recording.bitrate_bps` sets the original-camera video encoder target in bits per second.
+The default is `90000000` (90 Mbps). An explicit startup value takes precedence.
+See the [camera recording guide](../src/platform/rk3576/recording/README.md#build-and-enable) for storage estimates.
+
 | Template | Input and defaults |
 |---|---|
 | [rk3576_video_params.yaml](rk3576_video_params.yaml) | Local MJPEG video; model paths and calibration must be supplied |

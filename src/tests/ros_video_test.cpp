@@ -728,6 +728,15 @@ void independentCameraRecording() {
             "invalid recording parameter stopped tracking");
         invalid.node->stop();
     }
+    {
+        Harness override{options({{"video_source", "/dev/video10"}, {"mv_camera.sensor_model", "sc233hgs"},
+            {"mv_camera.capture_mode", "continuous"}, {"mv_camera.trigger_rate_hz", 0.0},
+            {"mv_camera.media_device", "/dev/media0"}, {"mv_camera.sensor_entity", "sc233hgs test"},
+            {"recording.enabled", true}, {"recording.bitrate_bps", 12000000}})};
+        require(override.source->config.camera_recording.enabled
+            && override.source->config.camera_recording.bitrate_bps == 12000000,
+            "Explicit recording bitrate was not forwarded");
+    }
     for (const bool display_enabled : {false, true}) {
         for (const bool images : {false, true}) {
             std::atomic<int> bag_operations{};
@@ -740,7 +749,7 @@ void independentCameraRecording() {
                 {"recording.enabled", true}, {"osd.enabled", display_enabled}, {"visualized_result", images}}),
                 {}, [&](const char *) { ++bag_operations; }, {}, std::make_unique<TestDisplay>(display)};
             require(h.source->config.camera_recording.enabled
-                && h.source->config.camera_recording.bitrate_bps == 12000000
+                && h.source->config.camera_recording.bitrate_bps == 90000000
                 && h.source->config.camera_recording.sync_interval_ms == 1000,
                 "Recording startup configuration not forwarded");
             // 缺少测试模型文件时，身份读取错误属于录像准备故障，不能阻止可控跟踪器初始化。

@@ -27,14 +27,19 @@ drone_tracker_node:
     recording:
       enabled: true
       directory: /var/lib/drone_tracker/recordings
-      bitrate_bps: 12000000
+      bitrate_bps: 90000000
       segment_seconds: 60
       sync_interval_ms: 1000
       max_total_bytes: 21474836480
       min_free_bytes: 5368709120
 ```
 
-All recording parameters are startup-only. Directory must be absolute, writable by the runtime user, and on local ext4 as verified from mount information. Its parent must exist. Do not clear historical sessions in startup, install, or upgrade scripts. At 12 Mbps, video is roughly 5.4 GB/hour before content/container variation. Segment duration is 10..600 seconds; cutting waits for the next IDR, a frame that can start decoding without earlier images. Synchronization interval is 500, 1000, or 2000 ms and is not a maximum power-loss window.
+`recording.bitrate_bps` sets the encoder target in bits per second. The default of 90 Mbps
+corresponds to about 40.5 GB per hour before container overhead and variation in actual output.
+Existing configurations with an explicit value keep that target. For example, set
+`recording.bitrate_bps` to `12000000` to request 12 Mbps.
+
+All recording parameters are startup-only. Directory must be absolute, writable by the runtime user, and on local ext4 as verified from mount information. Its parent must exist. Do not clear historical sessions in startup, install, or upgrade scripts. Segment duration is 10..600 seconds; cutting waits for the next IDR, a frame that can start decoding without earlier images. Synchronization interval is 500, 1000, or 2000 ms and is not a maximum power-loss window.
 
 The default total limit is 20 GiB, including incomplete sessions and sidecars, with at least 5 GiB free. Reaching either protection stops the current session and retains previous files. There is no circular overwrite or automatic deletion. Export, verify, and apply the operator's retention policy between sessions.
 
@@ -82,7 +87,7 @@ It bounds line size, file count, memory, and report size while checking metadata
 
 ## Independent encoder probe
 
-`rk3576_recording_probe` remains an experiment alongside production recording. Its arguments are exclusive output path, FPS, bitrate in bit/s, and frame count. For synthetic 1920×1200 NV12 input:
+`rk3576_recording_probe` remains an experiment alongside production recording. Its arguments are exclusive output path, FPS, bitrate in bit/s, and frame count. Both examples explicitly request an experimental target of 12 Mbps for 600 frames. The first uses synthetic 1920×1200 NV12 input.
 
 ```bash
 ./build-recording/rk3576_recording_probe /persistent/new-output.h264 60 12000000 600

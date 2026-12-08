@@ -30,6 +30,7 @@
 
 #include "hybrid_tracker.h"
 #include "rotation_history.h"
+#include "platform/camera_recording.h"
 #include "platform/platform_factory.h"
 #include "platform/cpu_affinity.h"
 #include "osd/presenter.h"
@@ -111,7 +112,7 @@ private:
         declare_parameter<std::string>("diagnostics.socket", "/run/drone_tracker/diagnostics.sock");
         declare_parameter<bool>("recording.enabled", false);
         declare_parameter<std::string>("recording.directory", "/var/lib/drone_tracker/recordings");
-        declare_parameter<std::int64_t>("recording.bitrate_bps", 12000000);
+        declare_parameter<std::int64_t>("recording.bitrate_bps", CameraRecordingConfig::DEFAULT_BITRATE_BPS);
         declare_parameter<std::int64_t>("recording.segment_seconds", 60);
         declare_parameter<std::int64_t>("recording.sync_interval_ms", 1000);
         declare_parameter<std::int64_t>("recording.max_total_bytes", 21474836480LL);

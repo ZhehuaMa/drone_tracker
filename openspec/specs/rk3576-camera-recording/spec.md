@@ -66,7 +66,7 @@ RK3576 录像专属参数无效、不支持的录像输入，以及存储、编�
 
 输出 SHALL 为 H.264 视频编码和 MPEG-TS 流式封装，每段为独立 `.ts` 文件。默认段长 SHALL 为 60 秒，配置范围 SHALL 为 10–600 秒。达到段长后 SHALL 在下一个 IDR 切段；IDR 是无需参考之前画面即可开始解码的关键帧。每段 SHALL 包含独立解码所需参数和流信息，MUST NOT 依赖前一段或结束时才生成的全文件索引。
 
-持续有输入时系统 SHALL 约每秒请求 IDR，并核验实际输出。系统 SHALL 不使用引入重排延迟的 B 帧。连续有输入但超过两秒没有预期 IDR SHALL 报告编码失败。默认目标码率 SHALL 为 12000000 bit/s；配置 SHALL 为编码器接受的正整数，不接受时明确失败，不静默切换软件编码或其他格式。
+持续有输入时系统 SHALL 约每秒请求 IDR，并核验实际输出。系统 SHALL 不使用引入重排延迟的 B 帧。连续有输入但超过两秒没有预期 IDR SHALL 报告编码失败。默认目标码率 SHALL 为 90000000 bit/s；配置 SHALL 为编码器接受的正整数，不接受时明确失败，不静默切换软件编码或其他格式。
 
 上述输入 SHALL 指到达录像提交边界的合格相机帧。首帧 IDR 等待 SHALL 从首个合格输入开始，不从 ON 或预热开始。预热期间 SHALL 不触发缺少 IDR 的错误；持续拒收合格帧 MUST NOT 重置无进展期限。
 
@@ -77,6 +77,14 @@ RK3576 录像专属参数无效、不支持的录像输入，以及存储、编�
 #### Scenario: 文件尾被截断
 - **WHEN** 测试副本在末尾视频数据中间被截断
 - **THEN** 截断前完整且解码依赖齐全的前缀仍可由通用工具读取，不要求存在正常结束标记
+
+#### Scenario: Recording starts without a bitrate override
+- **WHEN** recording is enabled for a supported SC233HGS camera and the startup configuration omits `recording.bitrate_bps`
+- **THEN** the encoder is configured with a target of `90000000` bit/s (90 Mbps)
+
+#### Scenario: Recording starts with an explicit bitrate
+- **WHEN** recording is enabled for a supported SC233HGS camera and the startup configuration supplies `recording.bitrate_bps=12000000`
+- **THEN** the encoder is configured with a target of `12000000` bit/s (12 Mbps)
 
 ### Requirement: 时间和采集身份可追溯
 
@@ -190,7 +198,7 @@ RK3576 录像专属参数无效、不支持的录像输入，以及存储、编�
 
 验收 SHALL 覆盖同步顺序与故障注入、至少 100 个文件副本截断偏移、一次实机录像子进程强制终止及一次父进程异常终止。录像文件 SHALL 使用通用解码工具核验完整可解码前缀，不修改生产回放入口。报告 SHALL 明确这些检查不模拟设备断电缓存丢失，不证明真实掉电最大损失时长或介质损坏后可恢复。
 
-非持续预览模式沿用用户 2026-09-24 调整，生产板 SHALL 使用默认 12 Mbps、1000 ms 同步周期完成一次连续 5 分钟的跟踪、录像与 OSD 并发运行，并验证正常 OFF 和再次 ON。五分钟 SHALL 从首个合格帧之后计时，不包含预热。验收不再要求多同步周期重复对照、20 轮 ON/OFF、30 分钟负载或相对基线的 P95/吞吐比值门槛。
+非持续预览模式沿用用户 2026-09-24 调整，生产板 SHALL 使用 12 Mbps、1000 ms 同步周期完成一次连续 5 分钟的跟踪、录像与 OSD 并发运行，并验证正常 OFF 和再次 ON。五分钟 SHALL 从首个合格帧之后计时，不包含预热。验收不再要求多同步周期重复对照、20 轮 ON/OFF、30 分钟负载或相对基线的 P95/吞吐比值门槛。
 
 健康运行 SHALL 无录像应用主动丢帧，采集、录像与输出数量 SHALL 可对账；各分段 SHALL 能独立解码。默认同步落后 P99 SHALL 不超过 2 秒，并报告最大值。P99 表示 99% 样本不超过该值。预热丢弃 SHALL 单列，MUST NOT 将正常阶段丢帧归类为预热。尚未建立同步位置的样本 SHALL 单列，不当作零计算。
 
