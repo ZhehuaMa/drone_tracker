@@ -53,6 +53,16 @@
           "type": "integer",
           "const": 2
         },
+        "ground_truth": {
+          "type": "object",
+          "required": ["schema_version", "labels_sha256", "scoring_version", "scorer_sha256"],
+          "properties": {
+            "schema_version": {"type": "integer", "const": 1},
+            "labels_sha256": {"type": "string"},
+            "scoring_version": {"type": "integer", "const": 1},
+            "scorer_sha256": {"type": "string"}
+          }
+        },
         "observations": {
           "type": "object",
           "required": [

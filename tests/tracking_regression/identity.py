@@ -7,9 +7,10 @@ from pathlib import Path
 import re
 import subprocess
 import common
+from ground_truth import LABEL_ROWS
+from model_bundle import MODEL_KEYS
+import tracking_scores
 
-MODEL_KEYS = ('tracker.yolo_engine', 'tracker.nano_template_backbone',
-              'tracker.nano_search_backbone', 'tracker.nano_head')
 IDENTITY_VERSION = 2
 
 
@@ -81,18 +82,24 @@ def semantic_inputs(fixture, config):
     mapping = config.get('model_paths', {})
     if not isinstance(mapping, dict) or set(mapping) - set(MODEL_KEYS):
         raise ValueError('model_paths: only frozen model parameter names may be mapped')
+    bundle = config.get('model_bundle')
+    effective = bundle['content']['models'] if bundle is not None else algorithm['models']
+    if set(effective) != set(MODEL_KEYS) or (bundle is not None and 'model_paths' in config):
+        raise ValueError('model_bundle: select one complete bundle or use recorded model paths')
     semantic_algorithm = copy.deepcopy(algorithm)
     locations = {}
     for key in MODEL_KEYS:
         item = algorithm['models'][key]
         if algorithm['parameters'].get(key) != item['path']:
             raise ValueError(f'algorithm.parameters.{key}: differs from recorded model locator')
-        path = Path(mapping.get(key, item['path']))
+        path = Path(mapping.get(key, effective[key]['path']))
         if not path.is_absolute():
             raise ValueError(f'model_paths.{key}: absolute path required')
-        common.verify_hash(path, item['sha256'])
+        selected_hash = effective[key]['sha256']
+        common.verify_hash(path, selected_hash)
         locations[key] = {'recorded_path': item['path'], 'run_path': str(path),
-                          'resolved_path': str(path.resolve()), 'sha256': item['sha256']}
+                          'resolved_path': str(path.resolve()), 'sha256': selected_hash,
+                          'recorded_sha256': item['sha256']}
         del semantic_algorithm['parameters'][key]
         del semantic_algorithm['models'][key]['path']
     # The semantic algorithm hash replaces its raw file hash. Every other manifest
@@ -104,6 +111,7 @@ def semantic_inputs(fixture, config):
     semantic_fixture['sources'].sort(key=digest)
     run_configuration = copy.deepcopy(config)
     run_configuration.pop('model_paths', None)
+    run_configuration.pop('model_bundle', None)
     # The request's spelling and input/output paths are provenance. Only this case
     # and its resolved numeric range participate in comparison conditions.
     semantic_fixture.pop('selection_requested', None)
@@ -111,16 +119,26 @@ def semantic_inputs(fixture, config):
     semantic_fixture.pop('tool_sha256', None)
     group = {'identity_version': IDENTITY_VERSION,
              'fixture': digest(semantic_fixture), 'attitude': manifest['files']['attitude.jsonl'],
-             'models': {key: algorithm['models'][key]['sha256'] for key in MODEL_KEYS},
+             'models': {key: effective[key]['sha256'] for key in MODEL_KEYS},
              'algorithm': digest(semantic_algorithm),
              'observations': {'protocol_version': 2,
                  'publish_prediction': semantic_algorithm['parameters'].get('publish_prediction', False),
                  'rate_filter_tau': semantic_algorithm['parameters'].get('los.rate_filter_tau', 0.12),
                  'image_qos': 'best_effort/depth1', 'bag_topics': 'gimbal/odom/bbox/los/mavros_imu'}}
+    if 'ground_truth' in manifest:
+        group['ground_truth'] = {
+            'schema_version': manifest['ground_truth']['schema_version'],
+            'labels_sha256': manifest['files'][LABEL_ROWS],
+            'scoring_version': tracking_scores.SCORING_VERSION,
+            'scorer_sha256': common.sha256(Path(tracking_scores.__file__)),
+        }
+        group['observations']['publish_prediction'] = False
     provenance = {'fixture_manifest_sha256': common.sha256(fixture / 'fixture.json'),
                   'algorithm_file_sha256': common.sha256(fixture / 'algorithm.yaml'),
                   'fixture_directory': str(fixture.resolve()), 'models': locations,
                   'source_locations': manifest['sources']}
+    if bundle is not None:
+        provenance['model_bundle'] = bundle
     return group, provenance, run_configuration
 
 

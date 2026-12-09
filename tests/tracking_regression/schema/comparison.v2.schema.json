@@ -26,6 +26,16 @@
     "experiment_version": {},
     "affinity_experiment": {},
     "original_comparison_groups": {},
-    "allowed_differences": {}
+    "allowed_differences": {},
+    "model_comparison": {
+      "type": "object",
+      "required": ["schema_version", "reference_bundle", "candidate_bundle", "changed_roles"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "reference_bundle": {"type": "object"},
+        "candidate_bundle": {"type": "object"},
+        "changed_roles": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+      }
+    }
   }
 }

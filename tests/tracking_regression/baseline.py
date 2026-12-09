@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import sys
 import common
+from ground_truth import LABEL_ROWS
+import tracking_scores
 
 CASE_ID = "wlcb-1513-loss-recovery"
 GROUP_FIELDS = (
@@ -79,6 +81,17 @@ def validate_group(group):
     if any(not isinstance(value, str) or not SHA256_PATTERN.fullmatch(value)
            for value in middleware['libraries'].values()):
         raise ValueError("identity.comparison_group.dependencies.middleware.libraries: SHA-256 required")
+    if 'ground_truth' in group:
+        truth = group['ground_truth']
+        common.validate(truth, {'type': 'object', 'required': [
+            'schema_version', 'labels_sha256', 'scoring_version', 'scorer_sha256']}, 'comparison_group.ground_truth')
+        if truth['schema_version'] != 1 or truth['scoring_version'] != tracking_scores.SCORING_VERSION:
+            raise ValueError('identity.comparison_group.ground_truth: unsupported scoring identity')
+        for key in ('labels_sha256', 'scorer_sha256'):
+            if not isinstance(truth[key], str) or not SHA256_PATTERN.fullmatch(truth[key]):
+                raise ValueError(f'identity.comparison_group.ground_truth.{key}: SHA-256 required')
+        if group.get('observations', {}).get('publish_prediction') is not False:
+            raise ValueError('identity.comparison_group.ground_truth: capture-time observations required')
     return group
 
 
@@ -144,6 +157,13 @@ def load_run(path):
     if not isinstance(files, dict):
         raise ValueError(f"{run}/completion.json:files: required checksum object")
     missing = REQUIRED_FILES - files.keys()
+    ground_truth = identity['comparison_group'].get('ground_truth')
+    if ground_truth is not None:
+        missing.update({LABEL_ROWS, tracking_scores.FRAME_SCORES} - files.keys())
+        if files.get(LABEL_ROWS) != ground_truth['labels_sha256']:
+            raise ValueError(f'{run}/{LABEL_ROWS}: label evidence does not match the run identity')
+    if metrics.get('scoring_version') != (ground_truth or {}).get('scoring_version'):
+        raise ValueError(f'{run}/metrics.json: scoring version does not match the run identity')
     if identity.get("clock") is None and "input-clock.json" not in files:
         missing.add("input-clock.json")
     if missing:

@@ -14,6 +14,7 @@ import baseline
 import compare
 import common
 import identity
+import model_bundle
 import test_compare as comparison_fixtures
 
 
@@ -97,6 +98,28 @@ class InputIdentityTests(unittest.TestCase):
             identity.semantic_inputs(fixture, {'model_paths': {identity.MODEL_KEYS[0]: str(relocated / identity.MODEL_KEYS[0])}})
         with self.assertRaisesRegex(ValueError, 'only frozen'):
             identity.semantic_inputs(fixture, {'model_paths': {'tracker.lost_max_count': 'x'}})
+
+    def test_explicit_bundle_fingerprints_change_effective_model_only(self):
+        fixture = self.fixture('fixture')
+        detector = identity.MODEL_KEYS[0]
+        new_path = self.root / 'candidate.rknn'
+        new_path.write_bytes(b'new model weights')
+        models = copy.deepcopy(self.algorithm['models'])
+        models[detector] = {'path': new_path.name, 'sha256': common.sha256(new_path)}
+        manifest = self.root / 'model-bundle.yaml'
+        common.write(manifest, {'schema_version': 1, 'models': models})
+        settings = {'model_bundle': model_bundle.load_bundle(manifest)}
+        old, _, old_config = identity.semantic_inputs(fixture, {})
+        new, provenance, new_config = identity.semantic_inputs(fixture, settings)
+        self.assertEqual(old_config, new_config)
+        self.assertEqual(old['fixture'], new['fixture'])
+        self.assertEqual(old['algorithm'], new['algorithm'])
+        self.assertEqual(new['models'][detector], models[detector]['sha256'])
+        self.assertEqual(provenance['models'][detector]['recorded_sha256'], old['models'][detector])
+        self.assertEqual(provenance['model_bundle']['sha256'], common.sha256(manifest))
+        new_path.write_bytes(b'changed model')
+        with self.assertRaisesRegex(ValueError, 'sha256 mismatch'):
+            identity.semantic_inputs(fixture, settings)
 
     def test_supplier_placement_change_requires_new_reference_conditions(self):
         fixture = self.fixture('supplier-fixture')

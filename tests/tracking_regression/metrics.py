@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Recompute versioned behavior metrics from complete diagnostic events.
 
-No metric measures target accuracy. Event association uses exact identities.
+Operational metrics use exact diagnostic identities. The optional label scorer
+uses the same evidence after collection.
 """
 
 import argparse

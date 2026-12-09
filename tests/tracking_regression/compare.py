@@ -15,8 +15,10 @@ import sys
 
 try:
     from . import baseline
+    from . import model_bundle
 except ImportError:
     import baseline
+    import model_bundle
 
 
 def _finite_number(value):
@@ -30,6 +32,7 @@ def _flatten(metrics):
             root = window + "." + name
             metadata = {field: descriptor[field] for field in
                         ("metric_version", "unit", "window", "availability", "reason", "sample_count")}
+            metadata.update({field: descriptor[field] for field in ("numerator", "denominator") if field in descriptor})
             if "statistics" in descriptor:
                 stats = descriptor["statistics"] or {}
                 for statistic in ("mean", "min", "max", "p50", "p95", "p99"):
@@ -66,7 +69,8 @@ def _sample(rows, key, index):
             return {"run_index": index, "value": None, "availability": "incomplete",
                     "reason": "metric_missing", "sample_count": 0}
     return {"run_index": index, **{field: found[field] for field in
-                                   ("value", "availability", "reason", "sample_count")}}
+                                   ("value", "availability", "reason", "sample_count", "numerator", "denominator")
+                                   if field in found}}
 
 
 def compare_values(base_values, candidate_values, unit="ms"):
@@ -133,7 +137,37 @@ def _apply_thresholds(rows, thresholds):
             "threshold_sha256": thresholds["sha256"]}
 
 
-def compare(baseline_path, candidate_paths, threshold_path=None, affinity_experiment=None):
+def _verify_model_cohorts(declaration, reference, candidates):
+    """Bind every run to the named models and require the same built tracker."""
+    differences = []
+    expected = {
+        'reference': model_bundle.hashes(declaration['reference_bundle']),
+        'candidate': model_bundle.hashes(declaration['candidate_bundle']),
+    }
+    changed = {key for key in model_bundle.MODEL_KEYS if expected['reference'][key] != expected['candidate'][key]}
+    if not changed or changed != set(declaration['changed_roles']):
+        raise ValueError('model_comparison.changed_roles: declared roles differ from bundle identities')
+    reference_code = reference[0]['identity']['code']
+    for side, runs in (('reference', reference), ('candidate', candidates)):
+        for index, run in enumerate(runs):
+            current = run['identity']
+            at = f'{side}.runs[{index}]'
+            differences.extend(baseline.field_differences(expected[side], current['comparison_group']['models'],
+                                                          f'{at}.comparison_group.models'))
+            libraries = current['code'].get('project_libraries')
+            if (not isinstance(libraries, dict) or set(libraries) != {'node', 'worker'}
+                    or any(not isinstance(process, dict) or any(
+                        not isinstance(digest, str) or not baseline.SHA256_PATTERN.fullmatch(digest)
+                        for digest in process.values()) for process in libraries.values())):
+                differences.append({'field': f'{at}.code.project_libraries',
+                                    'reason': 'missing_or_invalid_project_library_fingerprints'})
+            for field in ('source_sha256', 'binary_sha256', 'project_libraries'):
+                differences.extend(baseline.field_differences(reference_code.get(field), current['code'].get(field),
+                                                              f'{at}.code.{field}'))
+    return differences
+
+
+def compare(baseline_path, candidate_paths, threshold_path=None, affinity_experiment=None, *, model_comparison=None):
     """Return incomparable evidence instead of issuing a performance conclusion."""
     result = {"schema_version": 1, "comparison_version": 1,
               "status": "incomparable", "differences": [], "metrics": [],
@@ -150,6 +184,8 @@ def compare(baseline_path, candidate_paths, threshold_path=None, affinity_experi
     result["schema_version"] = manifest["schema_version"]
     result["case_id"] = manifest["case_id"]
     result["baseline_manifest_sha256"] = manifest["manifest_sha256"]
+    if 'ground_truth' in manifest['comparison_group']:
+        result['limitations'] = '跟踪质量使用已验证的逐帧标签。发布返回不证明订阅端收到。'
     candidates = []
     paths = list(candidate_paths)
     if len(paths) < 3:
@@ -165,6 +201,16 @@ def compare(baseline_path, candidate_paths, threshold_path=None, affinity_experi
     if len({run["checksums"]["identity.json"] for run in candidates}) != len(candidates):
         result["differences"].append({"field": "candidate.runs", "reason": "duplicate_process_identity"})
     experiment = None
+    if model_comparison is not None:
+        result['model_comparison'] = model_comparison
+        try:
+            if affinity_experiment:
+                raise ValueError('model_comparison and affinity_experiment are mutually exclusive')
+            result['differences'].extend(_verify_model_cohorts(model_comparison, reference, candidates))
+        except (ValueError, KeyError, TypeError) as error:
+            result['differences'].append({'field': 'model_comparison', 'reason': 'invalid_model_comparison',
+                                          'detail': str(error)})
+            return result
     if affinity_experiment:
         import affinity_experiment as treatment
         try:
@@ -192,8 +238,13 @@ def compare(baseline_path, candidate_paths, threshold_path=None, affinity_experi
             result['differences'].extend(errors)
             result['allowed_differences'].append({'candidate_index':index,'leaves':accepted})
         else:
+            left, right = manifest['comparison_group'], run['identity']['comparison_group']
+            if model_comparison is not None:
+                # Model hashes on both sides were verified by role above.
+                left = {key: value for key, value in left.items() if key != 'models'}
+                right = {key: value for key, value in right.items() if key != 'models'}
             result["differences"].extend(baseline.field_differences(
-                manifest["comparison_group"], run["identity"]["comparison_group"], f"candidate.runs[{index}].comparison_group"))
+                left, right, f"candidate.runs[{index}].comparison_group"))
         for field in ("source_sha256", "binary_sha256", "project_libraries"):
             if candidates[0]["identity"]["code"].get(field, {}) != run["identity"]["code"].get(field, {}):
                 result["differences"].append({"field": f"candidate.runs[{index}].code.{field}",
@@ -258,8 +309,17 @@ def _range(aggregate):
 
 
 def markdown_report(report):
-    lines = ["# 固定片段跟踪回归版本比较", "", report["limitations"], "",
+    comparison = report.get('model_comparison')
+    title = "# 固定片段跟踪回归模型比较" if comparison else "# 固定片段跟踪回归版本比较"
+    lines = [title, "", report["limitations"], "",
              "可比状态：" + ("可比" if report["status"] == "comparable" else "不可比") + "。", ""]
+    if comparison:
+        lines.extend(["| 替换模型角色 | 参考 SHA-256 | 候选 SHA-256 |", "|---|---|---|"])
+        reference = model_bundle.hashes(comparison['reference_bundle'])
+        candidate = model_bundle.hashes(comparison['candidate_bundle'])
+        for role in comparison['changed_roles']:
+            lines.append(f"| `{role}` | `{reference[role]}` | `{candidate[role]}` |")
+        lines.append("")
     if report["status"] != "comparable":
         lines.extend(["运行完整性或身份检查失败；不输出性能通过结论。", ""])
         for difference in report["differences"]:

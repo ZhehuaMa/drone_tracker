@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import common
+from ground_truth import verify_labels
 from prepare_fixture import raw_frames
 
 
@@ -63,6 +64,7 @@ def verify(directory, source_root=None, *, verify_pixels=True):
         raise ValueError('frames.jsonl: declared frame count mismatch')
     if reference and (frames[0]['relative_us'], frames[-1]['relative_us']) != (15721, 19992663):
         raise ValueError('frames.jsonl: fixed frame count or boundary mismatch')
+    verify_labels(directory, fixture, frames)
     if verify_pixels:
         count = 0
         for index, pixels in enumerate(raw_frames(directory / 'clip.mkv', width, height)):

@@ -160,6 +160,38 @@ class VariableFixtureTests(unittest.TestCase):
             tail=prepare(clip,root/'tail')
             self.assertEqual(tail['frame_count'],2)
             self.assertEqual(list(raw_frames(root/'tail/clip.mkv',32,24)),source[2:])
+            label_file = root / 'ground-truth-source.jsonl'
+            box = {'label': 'balloon', 'bbox_xyxy_inclusive': [10, 20, 10, 20]}
+            annotations = [{'frame_index': index, 'timestamp_seconds': index / 4,
+                            'ground_truth': [] if index == 1 else [box]} for index in range(4)]
+            common.write_lines(label_file, annotations)
+            labeled = {**clip, 'ground_truth': {'labels': str(label_file)}}
+            manifest = prepare(labeled, root / 'labeled')
+            self.assertIn('ground-truth.jsonl', manifest['files'])
+            self.assertEqual([r['label_frame_index'] for r in common.lines(root / 'labeled/ground-truth.jsonl')],
+                             [2, 3])
+            excerpt = root / 'excerpt.mkv'
+            subprocess.run(['ffmpeg', '-v', 'error', '-i', str(video),
+                            '-vf', 'trim=start_frame=1,setpts=PTS-STARTPTS', '-c:v', 'ffv1', str(excerpt)],
+                           check=True)
+            label_file.unlink()
+            common.write_lines(label_file, [{**row, 'frame_index': index, 'timestamp_seconds': index / 4}
+                                           for index, row in enumerate(annotations[1:])])
+            labeled = {**labeled, 'ground_truth': {
+                'labels': str(label_file), 'video': str(excerpt), 'source_start_frame': 1}}
+            prepare(labeled, root / 'labeled-excerpt')
+            self.assertEqual(
+                [r['label_frame_index'] for r in common.lines(root / 'labeled-excerpt/ground-truth.jsonl')], [1, 2])
+            with (root / 'labeled-excerpt/ground-truth.jsonl').open('a') as broken:
+                broken.write('{}\n')
+            with self.assertRaisesRegex(ValueError, 'sha256 mismatch'):
+                verify(root / 'labeled-excerpt')
+            changed_pixels = root / 'black.mkv'
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=black:s=32x24:r=4',
+                            '-frames:v', '3', '-c:v', 'ffv1', str(changed_pixels)], check=True)
+            labeled['ground_truth']['video'] = str(changed_pixels)
+            with self.assertRaisesRegex(ValueError, 'luminance pixels differ'):
+                prepare(labeled, root / 'bad-labeled-excerpt')
             (root/'tail/clip.mkv').write_bytes(b'replaced')
             with self.assertRaises((ValueError,subprocess.CalledProcessError)):verify(root/'tail')
             from unittest.mock import patch
@@ -172,6 +204,31 @@ class VariableFixtureTests(unittest.TestCase):
             with patch('prepare_fixture.raw_frames',side_effect=replaced_during_decode):
                 with self.assertRaisesRegex(ValueError,'sha256 mismatch'):prepare(clip,root/'changed-source')
             self.assertFalse((root/'changed-source/fixture.json').exists())
+
+    def test_invalid_label_rows_and_decimal_time(self):
+        from fractions import Fraction
+        import json
+        from ground_truth import _read_labels
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'labels.jsonl'
+            first = {'frame_index': 0, 'timestamp_seconds': 0, 'ground_truth': []}
+            second = {'frame_index': 1, 'timestamp_seconds': 0.016666667,
+                      'ground_truth': [{'label': 'balloon', 'bbox_xyxy_inclusive': [1, 2, 1, 2]}]}
+            times = [Fraction(0), Fraction(1, 60)]
+            path.write_text('\n'.join(map(json.dumps, (first, second))))
+            self.assertEqual(_read_labels(path, times, 20, 20), [None, [1, 2, 1, 2]])
+            invalid = (
+                ((first,), 'missing label'),
+                ((first, first), 'frame_index'),
+                ((first, {**second, 'timestamp_seconds': 0.017666667}), 'presentation time'),
+                ((first, {**second, 'ground_truth': [{'label': 'balloon',
+                    'bbox_xyxy_inclusive': [1, 2, 20, 2]}]}), 'video bounds'),
+            )
+            for rows, reason in invalid:
+                path.write_text('\n'.join(map(json.dumps, rows)))
+                with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                    _read_labels(path, times, 20, 20)
 
 if __name__ == '__main__':
     unittest.main()

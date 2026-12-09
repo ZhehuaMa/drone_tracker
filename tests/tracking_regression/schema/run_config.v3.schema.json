@@ -58,6 +58,27 @@
         }
       }
     },
+    "model_bundle": {
+      "type": "object",
+      "required": ["path", "sha256", "content"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "minLength": 64},
+        "content": {
+          "type": "object",
+          "required": ["schema_version", "models"],
+          "properties": {
+            "schema_version": {"type": "integer", "const": 1},
+            "models": {
+              "type": "object",
+              "required": ["tracker.yolo_engine", "tracker.nano_template_backbone",
+                           "tracker.nano_search_backbone", "tracker.nano_head"]
+            }
+          }
+        }
+      }
+    },
     "input_mode": {
       "type": "string",
       "const": "predecode_all"

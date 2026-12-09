@@ -12,6 +12,7 @@ import subprocess
 import sys
 import shutil
 import common
+from ground_truth import LABEL_ROWS, prepare_labels
 
 
 def select_frames(rows, start=common.START_US, end=common.END_US):
@@ -240,12 +241,21 @@ def prepare(clip, output):
     source = clip['source']
     files = [Path(source['video']), *(Path(item) for item in source['frame_logs']),
              *(Path(item) for item in source['attitude_bags']), Path(source['session'])]
-    sources = [{'path': str(file.resolve()), 'sha256': common.sha256(file)} for file in files]
+    label_config = clip.get('ground_truth')
+    if label_config is not None:
+        files.append(Path(label_config['labels']))
+        if 'video' in label_config:
+            files.append(Path(label_config['video']))
+    sources = [{'path': str(file), 'sha256': common.sha256(file)} for file in dict.fromkeys(
+        path.resolve() for path in files)]
     rows = [row for file in source['frame_logs'] for row in common.lines(file)]
     metadata = probe_source(source['video'], rows)
     start, end, chosen, epoch, windows = resolve_selection(clip, metadata, rows)
     attitude = extract_attitude([Path(item) for item in source['attitude_bags']], epoch, start, end)
     algorithm = freeze_algorithm(common.load(source['session']))
+    labels, excerpt_hashes, label_identity = None, None, None
+    if label_config is not None:
+        labels, excerpt_hashes, label_identity = prepare_labels(label_config, source['video'], metadata, chosen)
     for name in ('camera.fx', 'camera.fy'):
         if not isinstance(algorithm['parameters'][name], (int, float)) or algorithm['parameters'][name] <= 0:
             raise ValueError(f'algorithm.parameters.{name}: positive focal length required')
@@ -258,10 +268,19 @@ def prepare(clip, output):
     try:
         selected = {row['source_frame_id']: row for row in chosen}
         decoded_count = 0
+        offset = label_identity['source_start_frame'] if label_identity else 0
+        excerpt_end = offset + len(excerpt_hashes) if excerpt_hashes is not None else 0
         for index, pixels in enumerate(raw_frames(source['video'], width, height)):
             decoded_count += 1
-            if index in selected:
-                selected[index]['pixel_sha256'] = hashlib.sha256(pixels).hexdigest()
+            frame = selected.get(index)
+            within_excerpt = offset <= index < excerpt_end
+            if frame is None and not within_excerpt:
+                continue
+            digest = hashlib.sha256(pixels).hexdigest()
+            if within_excerpt and digest != excerpt_hashes[index - offset]:
+                raise ValueError(f'ground_truth: frame {index - offset} luminance pixels differ from source')
+            if frame is not None:
+                frame['pixel_sha256'] = digest
                 encoder.stdin.write(pixels)
         encoder.stdin.close()
         if encoder.wait() != 0 or decoded_count != len(rows) or any('pixel_sha256' not in row for row in chosen):
@@ -269,6 +288,8 @@ def prepare(clip, output):
         common.write_lines(output / 'frames.jsonl', chosen)
         common.write_lines(output / 'attitude.jsonl', attitude)
         common.write(output / 'algorithm.yaml', algorithm)
+        if labels is not None:
+            common.write_lines(output / LABEL_ROWS, labels)
         for item in sources:
             common.verify_hash(item['path'], item['sha256'])
         fixture = {'schema_version': 2, 'case_id': clip['case_id'], **metadata,
@@ -281,6 +302,9 @@ def prepare(clip, output):
                              ('clip.mkv', 'frames.jsonl', 'attitude.jsonl', 'algorithm.yaml')},
                    'tool_sha256': common.sha256(Path(__file__)),
                    'ffmpeg_version': subprocess.check_output(['ffmpeg', '-version'], text=True).splitlines()[0]}
+        if label_identity is not None:
+            fixture['ground_truth'] = label_identity
+            fixture['files'][LABEL_ROWS] = common.sha256(output / LABEL_ROWS)
         common.validate_record(fixture, 'fixture')
         common.write(output / 'fixture.json', fixture)
         from verify_fixture import verify
@@ -294,6 +318,11 @@ def prepare(clip, output):
         if encoder.poll() is None:
             encoder.kill()
         encoder.wait()
+        if not encoder.stdin.closed:
+            try:
+                encoder.stdin.close()
+            except BrokenPipeError:
+                pass
 
 
 if __name__ == '__main__':

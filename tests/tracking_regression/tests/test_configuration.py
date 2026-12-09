@@ -8,7 +8,9 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import common
 import configuration
+import model_bundle
 import run_suite
 
 
@@ -73,6 +75,97 @@ class ConfigurationTests(unittest.TestCase):
             run_suite.main([str(self.path)])
         prepare.assert_not_called()
         self.assertFalse((self.root/'out').exists())
+
+    def test_ground_truth_paths_and_excerpt_fields(self):
+        value = example()
+        clip = value['clips'][0]
+        clip['ground_truth'] = {'labels': 'labels.jsonl'}
+        self.assertEqual(self.load(value)['parsed']['clips'][0]['ground_truth'],
+                         {'labels': str(self.root / 'labels.jsonl')})
+        clip['ground_truth'].update(video='excerpt.mp4', source_start_frame=120)
+        self.assertEqual(self.load(value)['parsed']['clips'][0]['ground_truth'], {
+            'labels': str(self.root / 'labels.jsonl'), 'video': str(self.root / 'excerpt.mp4'),
+            'source_start_frame': 120})
+        clip['ground_truth']['source_start_frame'] = True
+        with self.assertRaisesRegex(ValueError, 'source_start_frame'):
+            self.load(value)
+        del clip['ground_truth']['source_start_frame']
+        with self.assertRaisesRegex(ValueError, 'required together'):
+            self.load(value)
+
+    def test_run_uses_frozen_labels_and_checks_any_repeated_inputs(self):
+        value = example()
+        clip = value['clips'][0]
+        clip['ground_truth'] = {'labels': 'labels.jsonl', 'video': 'excerpt.mp4', 'source_start_frame': 120}
+        value.update(operation='run', rounds=3, run={
+            'cohort_id': 'ref', 'source_repo': '.', 'binary': 'node', 'worker': 'worker',
+            'settings': {'input_mode': 'predecode_all', 'max_supply_lateness_us': 50000,
+                         'queue_capacity': 32, 'clock_jump_tolerance_us': 5000, 'ros_domain_id': 83},
+        })
+        labels = self.root / 'labels.jsonl'
+        video = self.root / 'excerpt.mp4'
+        labels.write_bytes(b'labels')
+        video.write_bytes(b'video')
+        for binary in ('node', 'worker'):
+            (self.root / binary).touch()
+        manifest = {'schema_version': 2, 'case_id': 'a', 'source_start_us': 0, 'source_end_us': 100_000_000,
+                    'start_us': 55_000_000, 'end_us': 75_000_000,
+                    'analysis_windows': {'full': {'start_us': 0, 'end_us': 20_000_000}},
+                    'ground_truth': {'source_start_frame': 120, 'label_sha256': common.sha256(labels),
+                                     'video_sha256': common.sha256(video)}}
+        with patch('verify_fixture.verify', return_value=manifest):
+            run_suite.preflight_inputs(self.load(value)['parsed'])
+            for key, path in (('labels', labels), ('video', video)):
+                with self.subTest(key=key):
+                    original = path.read_bytes()
+                    path.write_bytes(b'new content at the same path and excerpt offset')
+                    with self.assertRaisesRegex(ValueError, rf'ground_truth\.{key}: .*sha256 mismatch'):
+                        run_suite.preflight_inputs(self.load(value)['parsed'])
+                    path.write_bytes(original)
+            del clip['ground_truth']
+            labels.unlink()
+            video.unlink()
+            run_suite.preflight_inputs(self.load(value)['parsed'])
+
+    def test_model_bundle_is_resolved_and_changed_roles_are_exact(self):
+        manifests = self.root / 'models'
+        manifests.mkdir()
+        detector = model_bundle.MODEL_KEYS[0]
+        models = {role: {'path': role + '.rknn', 'sha256': 'a' * 64} for role in model_bundle.MODEL_KEYS}
+        (manifests / 'ref.yaml').write_text(json.dumps({'schema_version': 1, 'models': models}))
+        models[detector]['sha256'] = 'b' * 64
+        (manifests / 'cand.yaml').write_text(json.dumps({'schema_version': 1, 'models': models}))
+
+        value = example()
+        value.update(operation='run', rounds=3, run={
+            'cohort_id': 'ref', 'source_repo': '.', 'binary': 'node', 'worker': 'worker',
+            'model_bundle': 'models/ref.yaml',
+            'settings': {'input_mode': 'predecode_all', 'max_supply_lateness_us': 50000,
+                         'queue_capacity': 32, 'clock_jump_tolerance_us': 5000, 'ros_domain_id': 83},
+        })
+        bundle = self.load(value)['parsed']['run']['model_bundle']
+        self.assertEqual(bundle['content']['models'][detector]['path'], str(manifests / (detector + '.rknn')))
+        value['run']['settings']['model_paths'] = {}
+        with self.assertRaisesRegex(ValueError, 'mutually exclusive'):
+            self.load(value)
+        del value['run']
+        value.update(operation='compare', compare={
+            'comparison_id': 'compare', 'cases': {'a': {'baseline': 'base', 'candidates': ['new']}},
+            'model_comparison': {'reference_bundle': 'models/ref.yaml', 'candidate_bundle': 'models/cand.yaml',
+                                 'changed_roles': [detector]},
+        })
+        self.assertEqual(self.load(value)['parsed']['compare']['model_comparison']['changed_roles'], [detector])
+        value['compare']['model_comparison']['changed_roles'] = [detector, model_bundle.MODEL_KEYS[1]]
+        with self.assertRaisesRegex(ValueError, 'manifests differ'):
+            self.load(value)
+        value['compare']['model_comparison']['changed_roles'] = [detector]
+        value['compare']['cases']['a']['affinity_experiment'] = 'affinity.json'
+        with self.assertRaisesRegex(ValueError, 'mutually exclusive'):
+            self.load(value)
+        del models[detector]
+        (manifests / 'cand.yaml').write_text(json.dumps({'schema_version': 1, 'models': models}))
+        with self.assertRaisesRegex(ValueError, 'missing required field'):
+            self.load(value)
 
     def test_snapshot_survives_external_change_and_no_cli_override(self):
         value=example();second=copy.deepcopy(value['clips'][0]);second['case_id']='b';value['clips'].append(second)

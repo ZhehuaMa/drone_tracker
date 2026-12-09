@@ -14,6 +14,10 @@
     "metric_version": {
       "const": 1
     },
+    "scoring_version": {
+      "type": "integer",
+      "const": 1
+    },
     "windows": {
       "type": "object"
     }

@@ -15,6 +15,7 @@ import subprocess
 import sys
 import time
 import common
+from ground_truth import LABEL_ROWS
 import affinity
 import identity as run_identity
 from collect import collect
@@ -225,6 +226,9 @@ def worker_round(request):
     common.write(output/'preflight-fixture.json',{'schema_version':1,'files_verified':True,'pixels_verified':False,'pixel_verification':'native cached frames before model loading',
                  'fixture_sha256':common.sha256(fixture/'fixture.json'),'files':verified['files']})
     identity=production_identity(fixture,config,repo,Path(request['binary']),Path(request['worker']))
+    if 'ground_truth' in verified:
+        shutil.copyfile(fixture / LABEL_ROWS, output / LABEL_ROWS)
+        common.verify_hash(output / LABEL_ROWS, identity['comparison_group']['ground_truth']['labels_sha256'])
     common.write(output/'identity-preflight.json',identity)
     common.write(output/'run-config.json',config)
     socket=str(output/'diagnostics.sock')

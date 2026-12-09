@@ -8,6 +8,7 @@ import re
 
 import yaml
 import common
+import model_bundle
 
 
 class StrictLoader(yaml.SafeLoader):
@@ -145,7 +146,7 @@ def load_config(path):
     parsed['clips'] = []
     for index, clip in enumerate(clips):
         at = f'$.clips[{index}]'
-        fields(clip, {'case_id', 'source', 'frame_selection_interval', 'analysis_windows', 'fixture'},
+        fields(clip, {'case_id', 'source', 'ground_truth', 'frame_selection_interval', 'analysis_windows', 'fixture'},
                {'case_id', 'source'}, at)
         case = identifier(clip['case_id'], at + '.case_id')
         if case in seen:
@@ -158,6 +159,22 @@ def load_config(path):
                     else path_value(value, base, at + '.source.' + key) for key, value in source.items()}
         source_paths.extend([resolved['video'], resolved['session'], *resolved['frame_logs'], *resolved['attitude_bags']])
         current = {'case_id': case, 'source': resolved}
+        if 'ground_truth' in clip:
+            label_at = at + '.ground_truth'
+            labels = clip['ground_truth']
+            fields(labels, {'labels', 'video', 'source_start_frame'}, {'labels'}, label_at)
+            if ('video' in labels) != ('source_start_frame' in labels):
+                raise ValueError(label_at + ': video and source_start_frame are required together')
+            frozen_labels = {'labels': path_value(labels['labels'], base, label_at + '.labels')}
+            if 'video' in labels:
+                offset = labels['source_start_frame']
+                if type(offset) is not int or offset < 0:
+                    raise ValueError(label_at + '.source_start_frame: nonnegative integer required')
+                frozen_labels['source_start_frame'] = offset
+                frozen_labels['video'] = path_value(labels['video'], base, label_at + '.video')
+                source_paths.append(frozen_labels['video'])
+            source_paths.append(frozen_labels['labels'])
+            current['ground_truth'] = frozen_labels
         current['fixture'] = path_value(clip['fixture'], base, at + '.fixture') if 'fixture' in clip else str(
             Path(parsed['output_root']) / 'fixtures' / case)
         if 'frame_selection_interval' in clip:
@@ -190,7 +207,7 @@ def load_config(path):
         raise ValueError('$.rounds: at least three predeclared rounds required')
     if 'run' in data:
         run = data['run']
-        fields(run, {'cohort_id', 'source_repo', 'binary', 'worker', 'settings'},
+        fields(run, {'cohort_id', 'source_repo', 'binary', 'worker', 'settings', 'model_bundle'},
                {'cohort_id', 'source_repo', 'binary', 'worker', 'settings'}, '$.run')
         identifier(run['cohort_id'], '$.run.cohort_id')
         parsed['run'] = {**run, **{name: path_value(run[name], base, '$.run.' + name)
@@ -201,7 +218,7 @@ def load_config(path):
         # Public settings follow the current runtime contract. Historical v2
         # records keep their original, read-only schema unchanged.
         settings_schema = common.load(Path(__file__).parent / 'schema/run_config.v3.schema.json')
-        runtime_fields = {'schema_version', 'case_id', 'deadlines', 'analysis_windows'}
+        runtime_fields = {'schema_version', 'case_id', 'deadlines', 'analysis_windows', 'model_bundle'}
         settings_schema['required'] = [name for name in settings_schema['required'] if name not in runtime_fields]
         settings_schema['properties'] = {name: value for name, value in settings_schema['properties'].items()
                                          if name not in runtime_fields}
@@ -209,11 +226,15 @@ def load_config(path):
         from affinity import validate_settings
         validate_settings(settings, '$.run.settings')
         if 'model_paths' in settings:
-            from identity import MODEL_KEYS
-            fields(settings['model_paths'], set(MODEL_KEYS), set(), '$.run.settings.model_paths')
+            fields(settings['model_paths'], set(model_bundle.MODEL_KEYS), set(), '$.run.settings.model_paths')
             settings['model_paths'] = {key: path_value(value, base, '$.run.settings.model_paths.' + key)
                                        for key, value in settings['model_paths'].items()}
         parsed['run']['settings'] = settings
+        if 'model_bundle' in run:
+            if 'model_paths' in settings:
+                raise ValueError('$.run: model_bundle and model_paths are mutually exclusive')
+            bundle_path = path_value(run['model_bundle'], base, '$.run.model_bundle')
+            parsed['run']['model_bundle'] = model_bundle.load_bundle(bundle_path)
     if data['operation'] == 'run' and 'rounds' not in data:
         raise ValueError('$.rounds: required for run')
     for operation in ('freeze', 'compare'):
@@ -221,11 +242,14 @@ def load_config(path):
             continue
         section = data[operation]
         id_key = 'baseline_id' if operation == 'freeze' else 'comparison_id'
-        fields(section, {id_key, 'cases'}, {id_key, 'cases'}, '$.' + operation)
+        optional = {'model_comparison'} if operation == 'compare' else set()
+        fields(section, {id_key, 'cases'} | optional, {id_key, 'cases'}, '$.' + operation)
         identifier(section[id_key], '$.' + operation + '.' + id_key)
         if not isinstance(section['cases'], dict):
             raise ValueError('$.' + operation + '.cases: expected case_id mapping')
         parsed[operation] = {id_key: section[id_key], 'cases': {}}
+        if 'model_comparison' in section:
+            parsed[operation]['model_comparison'] = model_bundle.load_comparison(section['model_comparison'], base)
         for case, item in section['cases'].items():
             identifier(case, '$.' + operation + '.cases')
             at = '$.' + operation + '.cases.' + case
@@ -236,6 +260,8 @@ def load_config(path):
             if operation == 'freeze' and len(resolved['runs']) < 3:
                 raise ValueError(at + '.runs: at least three runs required')
             if 'affinity_experiment' in resolved:
+                if 'model_comparison' in section:
+                    raise ValueError(at + ': model_comparison and affinity_experiment are mutually exclusive')
                 from affinity_experiment import load_manifest
                 load_manifest(resolved['affinity_experiment'])
             parsed[operation]['cases'][case] = resolved
@@ -244,6 +270,10 @@ def load_config(path):
     if 'run' in parsed:
         protected.extend(Path(parsed['run'][key]) for key in ('binary','worker'))
         protected.extend(Path(item) for item in parsed['run']['settings'].get('model_paths',{}).values())
+        selection = parsed['run'].get('model_bundle')
+        if selection is not None:
+            protected.append(Path(selection['path']))
+            protected.extend(Path(item['path']) for item in selection['content']['models'].values())
     for operation in ('freeze', 'compare'):
         if data['operation'] != operation:
             continue
@@ -252,6 +282,12 @@ def load_config(path):
                 protected.extend(Path(entry) for entry in (value if isinstance(value, list) else [value]))
     if data['operation'] != 'prepare':
         protected.extend(Path(clip['fixture']) for clip in parsed['clips'])
+    model_comparison = parsed.get('compare', {}).get('model_comparison')
+    if data['operation'] == 'compare' and model_comparison is not None:
+        for field in ('reference_bundle', 'candidate_bundle'):
+            bundle = model_comparison[field]
+            protected.append(Path(bundle['path']))
+            protected.extend(Path(item['path']) for item in bundle['content']['models'].values())
     for other in protected:
         if target == other or target in other.parents or other in target.parents:
             raise ValueError(f'$.output_root: operation output overlaps input {other}')

@@ -73,6 +73,10 @@ def preflight_inputs(config):
                 for path in value if isinstance(value,list) else [value]:
                     if not Path(path).is_file():
                         raise ValueError(f'$.clips[{index}].source.{key}: missing file {path}')
+            for key in ('labels', 'video'):
+                path = clip.get('ground_truth', {}).get(key)
+                if path is not None and not Path(path).is_file():
+                    raise ValueError(f'$.clips[{index}].ground_truth.{key}: missing file {path}')
     elif config['operation'] == 'run':
         from verify_fixture import verify
         for key in ('binary','worker'):
@@ -80,10 +84,26 @@ def preflight_inputs(config):
                 raise ValueError(f'$.run.{key}: missing executable')
         if not Path(config['run']['source_repo']).is_dir():
             raise ValueError('$.run.source_repo: missing source tree')
+        bundle = config['run'].get('model_bundle')
+        if bundle is not None:
+            for item in bundle['content']['models'].values():
+                common.verify_hash(item['path'], item['sha256'])
         for index,clip in enumerate(config['clips']):
             manifest=verify(Path(clip['fixture']),verify_pixels=False)
             if manifest['schema_version'] != 2 or manifest['case_id'] != clip['case_id']:
                 raise ValueError(f'$.clips[{index}].fixture: prepare this case with the new format')
+            labels = clip.get('ground_truth')
+            if labels is not None:
+                field = f'$.clips[{index}].ground_truth'
+                frozen = manifest.get('ground_truth', {})
+                if labels.get('source_start_frame', 0) != frozen.get('source_start_frame'):
+                    raise ValueError(f'{field}: requested mapping differs from prepared fixture')
+                paths = {'labels': labels['labels'], 'video': labels.get('video', clip['source']['video'])}
+                for key, path in paths.items():
+                    try:
+                        common.verify_hash(path, frozen['label_sha256' if key == 'labels' else 'video_sha256'])
+                    except (OSError, ValueError) as error:
+                        raise ValueError(f'{field}.{key}: {error}') from error
             requested = clip.get('frame_selection_interval')
             start = requested['start_us'] if requested else manifest['source_start_us']
             end = requested['end_us'] if requested else manifest['source_end_us']
@@ -139,6 +159,8 @@ def execute(record):
                     raise ValueError('fixture selection/windows differ from suite configuration; prepare again')
                 settings = {'schema_version':3, **config['run']['settings'], 'case_id':case_id,
                             'deadlines':config['deadlines'], 'analysis_windows':manifest['analysis_windows']}
+                if 'model_bundle' in config['run']:
+                    settings['model_bundle'] = config['run']['model_bundle']
                 common.validate_record(settings,'run_config')
                 directory = output / case_id
                 directory.mkdir()
@@ -177,7 +199,9 @@ def execute(record):
                 if item is None:
                     row.update(status='missing_case',reason='missing baseline/candidates',decision='not_evaluated')
                     continue
-                report = compare.compare(item['baseline'],item['candidates'],item.get('thresholds'),item.get('affinity_experiment'))
+                report = compare.compare(item['baseline'], item['candidates'], item.get('thresholds'),
+                                         item.get('affinity_experiment'),
+                                         model_comparison=config['compare'].get('model_comparison'))
                 if report.get('case_id') != case_id:
                     report['status'] = 'incomparable'
                     report['differences'].append({'field':'case_id','reason':'declared_case_mismatch'})

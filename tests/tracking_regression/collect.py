@@ -10,7 +10,9 @@ import struct
 import sys
 import zlib
 import common
+from ground_truth import LABEL_ROWS
 import metrics
+import tracking_scores
 
 HEADER = struct.Struct('<IHHIII')
 EVENT = struct.Struct('<HHHHIIQQQQQQIIQQQQQQQQ4f4f4f7Q4I')
@@ -322,12 +324,25 @@ def collect(directory, extra_reasons=()):
     import cpu_evidence
     reasons.extend(cpu_evidence.collect(directory, config, clock, events))
     windows = identity.get('input',{}).get('analysis_windows')
+    score_rows = None
+    ground_truth = identity['comparison_group'].get('ground_truth')
+    if ground_truth is not None:
+        try:
+            labels = directory / LABEL_ROWS
+            common.verify_hash(labels, ground_truth['labels_sha256'])
+            score_rows, issues = tracking_scores.score_frames(common.lines(labels), inputs, events, clock)
+            reasons.extend('ground truth: ' + issue for issue in issues)
+            csv_file(directory / tracking_scores.FRAME_SCORES, score_rows, tracking_scores.FIELDS)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            reasons.append(f'ground truth: {error}')
     computed=metrics.compute(events,inputs,clock,complete=not reasons,windows=windows)
     if not computed.get('record_complete') or computed.get('issues'):
         reasons.extend('metrics: '+str(issue) for issue in computed.get('issues',[]))
         if not computed.get('record_complete'):
             reasons.append('metrics: record incomplete')
         computed=metrics.compute(events,inputs,clock,complete=False,windows=windows)
+    if score_rows is not None:
+        tracking_scores.add_metrics(computed, score_rows, windows)
     common.write(directory/'metrics.json',computed)
     files={str(file.relative_to(directory)):common.sha256(file) for file in directory.rglob('*')
            if file.is_file() and file.name!='completion.json'}

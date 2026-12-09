@@ -2,6 +2,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 #include "drone_tracker_node.h"
 #include "diagnostics/measurement.h"
@@ -51,6 +52,45 @@ rclcpp::Parameter parameter(const std::string &name, const YAML::Node &value) {
     }
     return {name, text};
 }
+
+std::map<std::string, std::string> verifyModels(const YAML::Node &algorithm, const YAML::Node &config) {
+    const auto recorded_models{algorithm["models"]};
+    const auto model_paths{config["model_paths"]};
+    const auto bundle{config["model_bundle"]};
+    if (bundle && model_paths) {
+        throw std::invalid_argument{"model_bundle and model_paths are mutually exclusive"};
+    }
+    const auto effective{bundle ? bundle["content"]["models"] : recorded_models};
+    if (bundle && (!effective.IsMap() || effective.size() != 4 || recorded_models.size() != 4)) {
+        throw std::invalid_argument{"model_bundle: four model roles required"};
+    }
+    if (model_paths) {
+        for (const auto &entry : model_paths) {
+            const auto name{entry.first.as<std::string>()};
+            if (!recorded_models[name]) {
+                throw std::invalid_argument{"model_paths: unknown frozen model parameter " + name};
+            }
+        }
+    }
+    std::map<std::string, std::string> verified{};
+    for (const auto &entry : recorded_models) {
+        const auto name{entry.first.as<std::string>()};
+        if (algorithm["parameters"][name].as<std::string>() != entry.second["path"].as<std::string>()) {
+            throw std::invalid_argument{"algorithm: parameter/model locator mismatch " + name};
+        }
+        if (!effective[name]) {
+            throw std::invalid_argument{"model_bundle: missing model role " + name};
+        }
+        const auto path{(model_paths && model_paths[name] ? model_paths[name] : effective[name]["path"])
+                            .as<std::string>()};
+        if (!std::filesystem::path{path}.is_absolute()
+            || recordingFileIdentity(path) != effective[name]["sha256"].as<std::string>()) {
+            throw std::invalid_argument{"model content mismatch before loading: " + name};
+        }
+        verified.emplace(name, path);
+    }
+    return verified;
+}
 } // namespace
 } // namespace tracking_regression
 int main(int argc, char **argv) {
@@ -99,29 +139,7 @@ int main(int argc, char **argv) {
         const bool pinned{config["cpu_affinity"] && config["cpu_affinity"]["mode"].as<std::string>() == "role-pinned"};
         if (!pinned) { cpu_affinity::initializeControl(); }
         const auto algorithm{YAML::LoadFile((fixture / "algorithm.yaml").string())};
-        const auto model_paths{config["model_paths"]};
-        if (model_paths) {
-            for (const auto &entry : model_paths) {
-                const auto name{entry.first.as<std::string>()};
-                if (!algorithm["models"][name]) {
-                    throw std::invalid_argument{"model_paths: unknown frozen model parameter " + name};
-                }
-            }
-        }
-        // Verify the exact locations handed to production, before constructing any model.
-        for (const auto &entry : algorithm["models"]) {
-            const auto name{entry.first.as<std::string>()};
-            const auto recorded{entry.second["path"].as<std::string>()};
-            if (algorithm["parameters"][name].as<std::string>() != recorded) {
-                throw std::invalid_argument{"algorithm: parameter/model locator mismatch " + name};
-            }
-            const std::filesystem::path path{model_paths && model_paths[name]
-                ? model_paths[name].as<std::string>() : recorded};
-            if (!path.is_absolute()
-                || recordingFileIdentity(path.string()) != entry.second["sha256"].as<std::string>()) {
-                throw std::invalid_argument{"model content mismatch before loading: " + name};
-            }
-        }
+        const auto verified_models{verifyModels(algorithm, config)};
         SourceOptions options{};
         options.fixture = fixture; options.output = output;
         options.queue_capacity = config["queue_capacity"].as<std::size_t>();
@@ -152,9 +170,21 @@ int main(int argc, char **argv) {
         RealtimeSource *source{prepared_source.get()};
         auto factory{std::make_unique<RegressionFactory>(std::move(prepared_source))};
         std::vector<rclcpp::Parameter> parameters{};
+        const bool scored{certificate["files"]["ground-truth.jsonl"].IsDefined()};
         for (const auto &entry : algorithm["parameters"]) {
             const auto name{entry.first.as<std::string>()};
-            parameters.push_back(parameter(name, model_paths && model_paths[name] ? model_paths[name] : entry.second));
+            if (scored && name == "publish_prediction") {
+                continue;
+            }
+            const auto model{verified_models.find(name)};
+            if (model != verified_models.end()) {
+                parameters.emplace_back(name, model->second);
+            } else {
+                parameters.push_back(parameter(name, entry.second));
+            }
+        }
+        if (scored) {
+            parameters.emplace_back("publish_prediction", false);
         }
         // Freeze test observations while preserving source algorithm parameters and geometry.
         parameters.emplace_back("video_source", (options.fixture / "clip.mkv").string());
@@ -167,6 +197,10 @@ int main(int argc, char **argv) {
         parameters.emplace_back("use_sim_time", false);
         parameters.emplace_back("diagnostics.mode", "basic");
         parameters.emplace_back("diagnostics.socket", socket);
+        if (config["model_bundle"]) {
+            // Cache preparation can take much longer than loading these files.
+            verifyModels(algorithm, config);
+        }
         int ros_argc{1};
         rclcpp::init(ros_argc, argv);
         auto node{std::make_shared<DroneTrackerNode>(rclcpp::NodeOptions{}.parameter_overrides(parameters), std::move(factory))};

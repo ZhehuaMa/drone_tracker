@@ -10,7 +10,7 @@ python3 tests/tracking_regression/run_suite.py CONFIG.yaml
 
 The file supplies `operation: prepare|run|freeze|compare`, all case inputs, paths, round counts and comparison settings. Extra command-line overrides are rejected. The former `prepare_fixture.py`, `run_batch.py`, `baseline.py` and `compare.py` business interfaces now point to this entry. `verify_fixture.py` remains a read-only inspection tool. Build scripts, SDK tests and the independent sequential `rk3576_tracker_replay CONFIG.yaml` keep their existing interfaces.
 
-A **fixture** is an immutable input directory containing a lossless luminance clip, original frame mapping, recorded gimbal attitude and frozen algorithm/model identities. A **qualified run** has complete input, diagnostic and process-cleanup evidence. Qualification does not establish tracking accuracy or acceptable performance. Explicit versioned thresholds are needed for a performance pass. There are no human target labels.
+A **fixture** is an immutable input directory containing a lossless luminance clip, original frame mapping, recorded gimbal attitude, frozen algorithm and model identities, and any verified target labels. A **qualified run** has complete input, diagnostic and process-cleanup evidence. Explicit versioned thresholds are needed for a performance pass.
 
 ## Configuration and preparation
 
@@ -25,6 +25,7 @@ Each `clips` item requires:
 | `source.frame_logs` | Explicit ordered JSONL files containing every source frame's integer `pts_us`, `timestamp_us` and driver `sequence` |
 | `source.attitude_bags` | Explicit ordered SQLite ROS bags with `/fpv/gimbal` `sensor_msgs/msg/Imu` CDR messages |
 | `source.session` | Original `session.json` whose `identity` records effective algorithm parameters and model hashes |
+| `ground_truth` | Optional balloon labels for the source video or a verified excerpt |
 | `frame_selection_interval` | Optional source-time selection; both `start_seconds` and `end_seconds` are mandatory when present |
 | `analysis_windows` | Optional named statistics ranges relative to the selection start; they do not alter supplied frames |
 | `fixture` | Optional existing fixture locator for run; prepare uses `output_root/fixtures/case_id` |
@@ -36,6 +37,53 @@ Preparation checks one-to-one source-video/log frame order and timing, constant 
 Set `operation: prepare`, `prepare: {}` and positive `deadlines.preparation_seconds`/`cleanup_seconds`. Each case is prepared in a bounded process. FFmpeg extracts the source Y plane directly and FFV1 preserves those Gray8 pixels without scaling or a color round trip. File hashes are checked again after decoding. A failed preparation retains diagnostics but removes the runnable fixture marker. Source files are never overwritten.
 
 The retained [reference template](configs/wlcb-reference.yaml) preserves `wlcb-1513-loss-recovery`: source `[55,75)`, 1920×1200, 1,200 frames, original IDs 3302–4501 and first/last offsets 15,721/19,992,663 microseconds. Its `core` window remains `[13.5,17.5)`. General cases use their own metadata.
+
+### Labeled recordings and excerpts
+
+Add `ground_truth.labels` to a clip whose label file describes `source.video`. When the annotations
+describe a separate excerpt, also supply its video and its first frame's zero-based index in the original
+recording. Keep the original recording, frame logs, gimbal bag and session in `source`.
+For example, the 601-frame labeled clip `20261117-1613-01` begins at source frame zero and ends
+before the next source frame at 10.013475 seconds. Add these fields to its case:
+
+```yaml
+frame_selection_interval:
+  start_seconds: 0
+  end_seconds: 10.013475
+ground_truth:
+  labels: data/20261117-1613-01.jsonl
+  video: data/20261117-1613-01.mp4
+  source_start_frame: 0
+```
+
+Each JSONL row identifies one frame with `frame_index`, `timestamp_seconds` and a `ground_truth` array.
+An empty array records an absent balloon. A present frame has one `balloon` box with
+`bbox_xyxy_inclusive` coordinates. Preparation checks the excerpt's frame order, pixel content, and
+presentation times against the original. The selected verified rows are frozen in `ground-truth.jsonl`
+inside the fixture. Each cohort uses that same frozen file, so run configurations can refer to the
+prepared fixture without repeating the `ground_truth` inputs. A run that repeats them must use
+the same offset, video content, and label content that preparation verified.
+
+### Read the tracking scores
+
+After replay, labeled runs match each capture-time box publication to its exact source frame.
+The run retains the verified annotations and a checksummed `frame-scores.csv` with the boxes,
+outcomes, and overlap for each selected frame. Skips, suppressed publications, invalid boxes, and
+misplaced boxes remain visible in the evidence.
+
+Intersection over union (IoU) divides the overlap of two boxes by the area covered by either box.
+The report gives visible-frame success at both inclusive cutoffs **0.50** and **0.75**. Both divide by
+all visible frames, including known misses. Box coverage divides visible frames with a valid box
+by all visible frames. Placement success divides hits by visible frames with a valid box. Center
+error is the distance in pixels between the centers of those two boxes. False-track rate uses
+all absent frames as its denominator and counts a valid published box as a false track.
+For example, one box at IoU 0.62 and one skipped frame give 1 of 2 visible-frame hits at 0.50
+and 0 of 2 at 0.75. An empty denominator yields an unavailable rate.
+
+Acquisition and reacquisition measure the elapsed source time from visible onset to the first
+hit at each cutoff. The evidence retains windows without a hit and visible miss streaks. It reports
+frame-to-publication latency separately. Cases without labels report the existing continuity and
+timing metrics.
 
 ## Runs, resources and deadlines
 
@@ -60,6 +108,46 @@ deadlines:
 
 `max_supply_lateness_us` bounds lateness of the independent input supplier. Freeze it before reference runs. `queue_capacity` bounds queued frame references, not the full prepared input cache. Optional `workload` and `expected_workload_processes` declare existing workload conditions. Optional `model_paths` maps frozen `tracker.yolo_engine`, `tracker.nano_template_backbone`, `tracker.nano_search_backbone` and `tracker.nano_head` to matching model content at new locations. Unknown names or changed content are rejected. Configuration paths do not override recorded algorithm values.
 
+### Choose a model bundle
+
+By default the run uses the recorded models. For a replacement detector or tracker, supply
+`run.model_bundle` instead of `run.settings.model_paths`. The bundle lists all four model files and
+their SHA-256 checksums. The path to the bundle is relative to the suite YAML. Paths in the bundle
+are relative to the bundle itself. Replace each checksum placeholder with the checksum of its file.
+
+```yaml
+schema_version: 1
+models:
+  tracker.yolo_engine: {path: yolo.rknn, sha256: "<64 lowercase hexadecimal characters>"}
+  tracker.nano_template_backbone: {path: template.rknn, sha256: "<64 lowercase hexadecimal characters>"}
+  tracker.nano_search_backbone: {path: search.rknn, sha256: "<64 lowercase hexadecimal characters>"}
+  tracker.nano_head: {path: head.rknn, sha256: "<64 lowercase hexadecimal characters>"}
+```
+
+For a detector-only comparison, use the same NanoTrack files in both bundles and change the YOLO
+file and its checksum in the candidate bundle. Set these fields in the reference run YAML:
+
+```yaml
+run:
+  cohort_id: yolo-reference
+  model_bundle: models/recorded.yaml
+```
+
+Set the candidate run YAML to a different cohort and manifest:
+
+```yaml
+run:
+  cohort_id: yolo-candidate
+  model_bundle: models/replacement.yaml
+```
+
+Keep the other required run fields from the example above. The native runner rechecks the files it
+passes to the regular RK3576 loaders. A missing or altered file or a model that cannot load stops
+the round before playback. The run retains both the effective checksums and the original session's
+model identities.
+
+### Playback and cleanup
+
 Each round starts a new node/worker process, diagnostic socket and run directory. The node receives one generated request. It checks the fixture certificate and file hashes, then decodes and verifies all cached pixels before loading any model. Only after models are ready does it establish the playback clock. Original frame intervals and the first-frame offset remain intact. The supplier runs independently of slow tracking; the production tracker still drains queued frames and handles the newest one. Queued frames retain the verified, immutable cached pixels in real RK3576 host frames. No full-image allocation or pixel copy occurs during timed supply. The complete cache remains held until stop; each frame/read view independently retains the pixels it needs after cleanup. Stop wakes waits, joins the supplier, releases caches/models and reaps the isolated process tree before another round starts.
 
 The entire selected clip is cached without a fixed memory ceiling or streaming fallback. Cache bytes equal the actual retained matrices; 1,200 frames at 1920×1200 occupy 2,764,800,000 pixel bytes, plus model/decoder/frame-metadata memory. Larger inputs may exhaust board memory. Allocation, decode, pixel, process-kill or cleanup failures retain incomplete evidence and never shorten input automatically. `preparation.json` records verified frames, cache bytes, preparation timing and process/system memory.
@@ -79,6 +167,28 @@ A complete workflow uses separate saved request files or deliberately changes `o
 3. `freeze` with `baseline_id: baseline-a`: freeze each case's three explicit reference paths.
 4. Build and run the candidate with `cohort_id: candidate-a`; keep input/model/platform/observation/window/deadline conditions identical.
 5. `compare` with `comparison_id: candidate-a`: compare each frozen case against its three explicit candidate paths.
+
+### Compare two model bundles
+
+Ordinary code comparisons require the same effective models and allow different tracker builds.
+For a model comparison, use the same build and prepared case for both cohorts, then add an explicit
+declaration to the compare YAML. Keep the existing `comparison_id` and `cases` fields.
+
+```yaml
+compare:
+  model_comparison:
+    reference_bundle: models/recorded.yaml
+    candidate_bundle: models/replacement.yaml
+    changed_roles: [tracker.yolo_engine]
+```
+
+Every run must have the model checksums declared for its side. The changed roles must exactly
+match the differences between the manifests. The report includes both selections and checks all
+other conditions, including build identity, fixture, labels, windows, settings and board.
+Use a separate comparison for a CPU affinity experiment. The default model comparison reports
+numeric changes without declaring a performance pass. To require a limit on a score change,
+add the existing per-case threshold rules using an output metric such as
+`full.visible_frame_success_iou_75`.
 
 Existing operation destinations are rejected. A comparison cannot overwrite references. Each operation produces `suite-report.json`, `suite-report.csv` and a Chinese `report.md`. Comparisons additionally produce per-case JSON/CSV/Chinese reports. Missing, extra, incomplete and incomparable cases remain visible. No thresholds means an unset-rules explanation; operation success and performance pass are separate fields. Metrics and percentages are never averaged across recordings.
 
