@@ -72,6 +72,12 @@ ros2 topic pub --once /fpv/tracker_trigger std_msgs/msg/Header '{frame_id: OFF}'
 
 Video input waits for ON. Each new round starts at the beginning of the file; end of file finishes the round without looping. For camera input, choose the appropriate [parameter template](parameters/README.md) and follow the [camera guide](src/platform/README.md#camera-sources-and-configuration). With camera input and `osd.enabled=true`, startup begins preview and OFF leaves capture running.
 
+For manual lens focusing with a USB-connected SC233HGS board, run
+`./scripts/camera_focus_viewer.py` on the host. It opens the live 1920×1200 view
+through ADB, pauses the tracker, and restores it when the viewer closes. See the
+[focus viewer guide](docs/operations/RK3576_CAMERA_FOCUS.md) for dependencies,
+explicit board selection, and recovery.
+
 The ROS interfaces include `/fpv/gimbal`, `/fpv/odom`, `/fpv/tracker_trigger`, `/fpv/target_bbox`, `/fpv/tracker_image`, and `/fpv/tracker_state`. RK3576 also publishes `/fpv/target_los`, the camera-to-target direction and angular rates. Read the [observation contract](src/platform/README.md#rk3576-paired-target-observations) for timestamps, validity, message fields, and delivery rules.
 
 ## Repository navigation

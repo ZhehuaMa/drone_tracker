@@ -14,6 +14,7 @@ Use the root README for setup and a minimal run. This index links to detailed gu
 | [Parameter templates](../parameters/README.md) | Camera/video configuration and startup settings |
 | [Platform guide](../src/platform/README.md) | Model integration, input lifecycles, standalone tools, and ROS observations |
 | [HDMI display guide](operations/RK3576_HDMI_OSD.md) | Display setup, telemetry, renderers, timing, and rollback |
+| [Camera focus viewer](operations/RK3576_CAMERA_FOCUS.md) | Host-side live view over ADB, manual lens focusing, and tracker restoration |
 | [Recording guide](../src/platform/rk3576/recording/README.md) | Independent original-camera recording and inspection |
 | [Deployment guide](../deployment/README.md) | Production packages, board preparation, services, and rollback |
 | [Diagnostics guide](../src/diagnostics/README.md) | Tracking event collection, storage, inspection, and measurement limits |
