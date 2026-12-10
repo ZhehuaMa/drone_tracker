@@ -161,3 +161,18 @@ sidecar records in each matched segment. Each decoder process has a 180-second d
 readback, exact membership is only `metadata-matched`. Retain originals, reports, executable/model
 hashes, commands and exit statuses together. Parent, worker and inspector must come from the same
 release because the shared-memory identity layout changed.
+
+### Effective camera geometry in recording identity
+
+The session identity retains the physical lens, pixel pitch, and reference
+resolution. Its `camera.fx/fy/cx/cy` entries contain the finite values actually
+used by tracking, even when focal overrides were omitted. Each effective entry
+occurs once. `intrinsics.fx_source/fy_source` says `supplied` or `calculated`,
+and `intrinsics.delivered_width_px/height_px` identifies the coordinate system.
+Double values retain enough digits to survive a numeric round trip.
+
+Native camera geometry is resolved before the recorder receives its owned
+identity snapshot. The reported native image dimensions are checked before
+capture starts. This adds no recording thread or mutable camera calibration.
+These metadata center entries remain recording evidence; they are no longer
+ROS `camera.cx/cy` input parameters. See [camera geometry](../../../../parameters/README.md#lens-and-image-geometry).

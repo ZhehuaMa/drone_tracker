@@ -1,0 +1,7 @@
+{"scenario": "camera-lens4", "exit": 0, "duration_seconds": 3.165945576969534, "bbox_messages": 62, "states": [0], "intrinsics": [1333.3333333333333, 1333.3333333333333, 960.0, 600.0], "fx_source": "calculated", "fy_source": "calculated"}
+{"scenario": "camera-lens8", "exit": 0, "duration_seconds": 3.1196139759849757, "bbox_messages": 62, "states": [0], "intrinsics": [2666.6666666666665, 2666.6666666666665, 960.0, 600.0], "fx_source": "calculated", "fy_source": "calculated"}
+{"scenario": "camera-partial", "exit": 0, "duration_seconds": 3.158029834041372, "bbox_messages": 62, "states": [0], "intrinsics": [900.0, 1333.3333333333333, 960.0, 600.0], "fx_source": "supplied", "fy_source": "calculated"}
+Traceback (most recent call last):
+  File "/home/firefly/codex-intrinsics-20261210/drone-intrinsics-board.py", line 91, in <module>
+    raise RuntimeError(f'{name}: {values} != {expected}')
+RuntimeError: video-derived: [445.13888888888886, 532.2222222222222, 320.5, 239.5] != [69.44444444444443, 88.88888888888889, 50.0, 40.0]

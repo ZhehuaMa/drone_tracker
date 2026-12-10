@@ -1,0 +1,15 @@
+	libquadrotor_msgs__rosidl_typesupport_cpp.so => /home/firefly/codex-intrinsics-20261210/quadrotor_msgs/lib/libquadrotor_msgs__rosidl_typesupport_cpp.so (0x0000007fb1640000)
+	librga.so.2 => /lib/aarch64-linux-gnu/librga.so.2 (0x0000007fb0c10000)
+	librknnrt.so => /lib/librknnrt.so (0x0000007fae3d0000)
+2dc4fadb65cc5258f0c21995a43859a9fc73d249f2adc1d0857f54e4e9d448ac  /home/firefly/codex-intrinsics-20261210/drone_tracker/lib/drone_tracker/drone_tracker_node
+82d9f56435e38a3b8aa40602f7e4822b8e4871a799ddaaba860d55872cf9463d  /home/firefly/codex-intrinsics-20261210/input.mov
+002b1b0a5e7476a5cc62f495997f05d2550e44697fb89c8d48913fb1ee5e06f7  /home/firefly/yab26/models/balloon_best_zoo6_int8_fp16_cls.rknn
+622f36f606a51d4fa6514856fefb1afea79218d45d2af4f3c3ced84ce3c52ca2  /home/firefly/yab26/models/template_backbone.rknn
+9ca8cc19dd0de798a3075c0f797ad4508362d9c297f9a1f04e784c34bfdc9f44  /home/firefly/yab26/models/search_backbone.rknn
+2ffad600a875ab04332140a59248285bfa5c23b1cc3b32c6dbb9486165494889  /home/firefly/yab26/models/head.rknn
+trigger_mode: 0
+trigger_src: 1
+frame_rate: 60
+roi_x: 0
+roi_y: 0
+fuser_exit=1

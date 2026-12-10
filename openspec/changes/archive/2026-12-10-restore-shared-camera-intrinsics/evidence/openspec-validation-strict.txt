@@ -1,0 +1,8 @@
+Change 'restore-shared-camera-intrinsics' has issues
+⚠ [WARNING] rk3576-ros-camera/spec.md: MODIFIED "相机入口和配置显式且固定": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+⚠ [WARNING] rk3576-ros-video/spec.md: MODIFIED "视频内参与启动配置显式提供": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+⚠ [WARNING] target-observations/spec.md: MODIFIED "观测启动配置与实际像素一致": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+Next steps:
+  - Ensure change has deltas in specs/: use headers ## ADDED/MODIFIED/REMOVED/RENAMED Requirements
+  - Each requirement MUST include at least one #### Scenario: block
+  - Debug parsed deltas: openspec show restore-shared-camera-intrinsics --json --deltas-only

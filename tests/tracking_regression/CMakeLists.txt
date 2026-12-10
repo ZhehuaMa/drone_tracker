@@ -25,6 +25,10 @@ target_include_directories(tracking_regression_source PUBLIC ${CMAKE_CURRENT_SOU
 target_link_libraries(tracking_regression_source rk3576_video yaml-cpp OpenSSL::Crypto)
 ament_target_dependencies(tracking_regression_source rclcpp sensor_msgs)
 add_executable(rk3576_tracking_regression main.cpp)
+add_executable(tracking_regression_intrinsics_tests tests/recorded_intrinsics_test.cpp)
+target_include_directories(tracking_regression_intrinsics_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(tracking_regression_intrinsics_tests PRIVATE yaml-cpp)
+add_test(NAME tracking_regression_intrinsics_tests COMMAND tracking_regression_intrinsics_tests)
 target_link_libraries(rk3576_tracking_regression PRIVATE tracking_regression_source drone_tracker_ros platform_rk3576)
 install(TARGETS rk3576_tracking_regression DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/ DESTINATION share/${PROJECT_NAME}/tracking_regression

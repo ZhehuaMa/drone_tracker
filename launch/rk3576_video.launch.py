@@ -12,7 +12,7 @@ def generate_launch_description():
             'params_file',
             default_value=PathJoinSubstitution([
                 FindPackageShare('drone_tracker'), 'parameters', 'rk3576_video_params.yaml']),
-            description='已填写模型路径及当前视频内参的参数文件'),
+            description='Parameter file with models and recording-camera geometry or both focal overrides'),
         DeclareLaunchArgument('video_source', description='本地 MJPEG 视频路径，推荐绝对路径'),
         Node(package='drone_tracker', executable='drone_tracker_node', output='screen',
              parameters=[LaunchConfiguration('params_file'),

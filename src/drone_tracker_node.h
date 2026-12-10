@@ -18,6 +18,7 @@
 #include <functional>
 #include <condition_variable>
 #include <limits>
+#include "camera_intrinsics.h"
 #include "frame/startup_collector.h"
 #ifdef DRONE_TRACKER_RK3576
 #include "bag_session.h"
@@ -35,12 +36,6 @@
 #include "platform/cpu_affinity.h"
 #include "osd/presenter.h"
 #include "osd/ros_telemetry.h"
-
-// 相机内参（仅用于从 mv_camera.* 参数推导焦距/主点填充跟踪器 KF；
-// 原 DroneEKF 已由跟踪器内置的旋转补偿 KF 取代并删除）
-struct CameraIntrinsics {
-    double fx, fy, px, py;
-};
 
 class StatusPublisher
 {
@@ -103,6 +98,13 @@ private:
         std::function<void(const char *)> recording_hook, std::unique_ptr<osd::DisplayBackend> display_backend);
     void setupRos();
     void declare_parameters() {
+        const auto &overrides{get_node_parameters_interface()->get_parameter_overrides()};
+        for (const char *name : {"camera.cx", "camera.cy"}) {
+            if (overrides.count(name)) {
+                throw std::invalid_argument(std::string{name}
+                    + " has been removed; remove it from ROS configuration because the image center is calculated");
+            }
+        }
         this->declare_parameter<std::string>("video_source", "0");
         this->declare_parameter<bool>("need_save", false);
         this->declare_parameter<std::string>("save_path", ".");
@@ -145,7 +147,7 @@ private:
 #endif
         this->declare_parameter<std::string>("tracker.nano_template_backbone", "");
         this->declare_parameter<std::string>("tracker.nano_search_backbone", "");
-        for (const auto *name : {"camera.fx", "camera.fy", "camera.cx", "camera.cy"}) {
+        for (const auto *name : {"camera.fx", "camera.fy"}) {
             this->declare_parameter<double>(name, std::numeric_limits<double>::quiet_NaN());
         }
 
@@ -194,6 +196,7 @@ private:
     }
 
     void setup(PlatformFactory &factory);
+    std::vector<std::pair<std::string, std::string>> intrinsicsMetadata() const;
     void setupDisplay(std::unique_ptr<osd::DisplayBackend> backend);
     std::unique_ptr<osd::OsdPresenter> osd_presenter_{};
     std::unique_ptr<osd::OsdTelemetryAdapter> osd_telemetry_{};

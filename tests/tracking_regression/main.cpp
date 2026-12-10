@@ -1,4 +1,5 @@
 #include "realtime_source.h"
+#include "recorded_intrinsics.h"
 
 #include <fstream>
 #include <iostream>
@@ -42,12 +43,13 @@ private:
 
 };
 rclcpp::Parameter parameter(const std::string &name, const YAML::Node &value) {
+    if (name == "camera.fx" || name == "camera.fy") { return {name, value.as<double>()}; }
     const std::string text{value.Scalar()};
     if (text == "true" || text == "false") { return {name, value.as<bool>()}; }
     if (!text.empty() && text.find_first_not_of("-0123456789") == std::string::npos) {
         return {name, value.as<std::int64_t>()};
     }
-    if (!text.empty() && text.find_first_not_of("-+.0123456789eE") == std::string::npos && text.find('.') != std::string::npos) {
+    if (!text.empty() && text.find_first_not_of("-+.0123456789eE") == std::string::npos && text.find_first_of(".eE") != std::string::npos) {
         return {name, value.as<double>()};
     }
     return {name, text};
@@ -168,11 +170,19 @@ int main(int argc, char **argv) {
         diagnostics::positionPoint(200);
         diagnostics::current_producer = previous_producer;
         RealtimeSource *source{prepared_source.get()};
+        int width{}, height{};
+        if (!source->getImageSize(width, height)) {
+            throw std::invalid_argument("Prepared source image-size query failed");
+        }
+        validateRecordedCenter(algorithm["parameters"], width, height);
         auto factory{std::make_unique<RegressionFactory>(std::move(prepared_source))};
         std::vector<rclcpp::Parameter> parameters{};
         const bool scored{certificate["files"]["ground-truth.jsonl"].IsDefined()};
         for (const auto &entry : algorithm["parameters"]) {
             const auto name{entry.first.as<std::string>()};
+            if (name == "camera.cx" || name == "camera.cy" || name.rfind("intrinsics.", 0) == 0) {
+                continue;
+            }
             if (scored && name == "publish_prediction") {
                 continue;
             }

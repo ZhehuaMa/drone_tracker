@@ -357,3 +357,17 @@ remain unchanged, and earlier failed or diagnostic runs never replace the final 
 ## Evidence retention
 
 Use an explicitly retained external output root for results that must remain available. `.docker-artifacts` and `/tmp` are disposable and may be cleared routinely. Copy required source/build identities, inputs or their retained locators, raw logs, manifests and reports outside those areas before cleanup. Historical paths record provenance and do not promise present availability.
+
+## Recorded camera geometry
+
+Fixture preparation preserves effective numeric `camera.fx/fy`, including
+scientific notation from round-trip serialization. Recording provenance under
+`intrinsics.*` is evidence, not a set of ROS parameter overrides. Frozen
+recordings and their metadata are not rewritten.
+
+The ROS regression runner checks saved `camera.cx/cy` against half the prepared
+image width and height, then omits those retired inputs when creating the node.
+An off-center recording fails with an explicit geometry error because the
+current ROS node always uses the image center. Centered historical recordings
+retain their focal values. The separate standalone `rk3576_tracker_replay`
+configuration format still accepts four explicit intrinsics and is unchanged.

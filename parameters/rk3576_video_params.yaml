@@ -131,14 +131,18 @@ drone_tracker_node:
       battery_cells: 0  # 0 表示未知，不根据电压猜测节数。
     use_history_timestamp: false
     use_sim_time: false
-    # 必须改成当前视频实际尺寸下的标定值，单位为像素。
-    # .nan 故意使未填写配置启动失败。640×480 示例：800.0、810.0、320.0、240.0。
-    # 示例仅演示格式，不是任意录像都适用的标定。
-    camera:
-      fx: .nan
-      fy: .nan
-      cx: .nan
-      cy: .nan
+    # Fill the physical values for the camera that recorded this video, or enable both focal overrides.
+    # Zero/NaN deliberately prevents deriving calibration from unrelated camera defaults.
+    mv_camera:
+      width_px: 0  # Reference width before video resizing, in sensor pixels.
+      height_px: 0  # Reference height before video resizing, in sensor pixels.
+      focal_length_mm: .nan  # Lens focal length in millimeters.
+      pixel_size_um: .nan  # Physical pixel pitch in micrometers; assumes square pixels.
+    # Optional measured focal overrides; uncomment the mapping and the desired axes.
+    # camera:
+    #   fx: 1333.3333333333333  # Optional measured value in delivered-image pixels.
+    #   fy: 1333.3333333333333  # Each axis can be overridden independently.
+    # The center is always half the delivered frame dimensions; do not supply cx/cy.
     tracker:
       # 四文件必须显式填写；绝对路径直接使用，相对路径基于包 share/models。
       yolo_engine: ""

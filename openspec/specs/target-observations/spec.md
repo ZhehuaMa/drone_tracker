@@ -148,16 +148,19 @@ If a successful re-anchor occurs at a reference time that is not strictly newer 
 
 ### Requirement: 观测启动配置与实际像素一致
 
-RK3576 SHALL 提供固定启动参数 `publish_prediction=false` 和 `los.rate_filter_tau=0.12` 秒。tau SHALL 有限且非负。运行期修改 SHALL 被拒绝。LOS 与 KF SHALL 共用显式 `camera.fx/fy/cx/cy` 像素内参；fx/fy SHALL 为正且所有值有限。系统 MUST NOT 按相机名义输出或 HDMI 尺寸再次缩放内参。实际交付尺寸 SHALL 用于框裁剪。系统 MUST NOT 引入 `enable_preview` 或扩大 ROS 图像发布到 ON 前、OFF 后。
+RK3576 SHALL provide fixed startup parameters `publish_prediction=false` and `los.rate_filter_tau=0.12` seconds. The filter time constant, `tau`, SHALL be finite and nonnegative. Runtime changes SHALL be rejected. Line-of-sight output, which describes the camera-to-target direction, and the tracking predictor SHALL share the resolved calibration from `camera-intrinsics`. Focal values SHALL be finite and positive; the center SHALL be calculated from delivered-image dimensions. Explicit focal overrides MUST NOT be scaled again by nominal camera output or HDMI dimensions. Actual delivered dimensions SHALL determine box clipping. The system MUST NOT introduce `enable_preview` or expand ROS image publication to before ON or after OFF.
 
 #### Scenario: 原像素内参与不同 HDMI 尺寸
-- **WHEN** 输入为 1920×1200、显式 fx=1333.3、fy=1300，HDMI 为 720×480
-- **THEN** KF 和 LOS 均使用 1333.3 与 1300，不按 HDMI 比例重算，裁剪范围仍为 1920×1200
+- **WHEN** input is 1920 by 1200, focal overrides are `fx=1333.3`, `fy=1300`, and HDMI output is 720 by 480
+- **THEN** prediction and line-of-sight output both use focal values `1333.3` and `1300`, calculated center `(960,600)`, and clipping dimensions 1920 by 1200 without HDMI scaling
 
 #### Scenario: 非法或运行期参数
-- **WHEN** 启动 tau 为负数或非有限值，或初始化后请求修改 tau 或 publish_prediction
-- **THEN** 非法启动明确失败；运行期更新返回失败并说明需重启，不成功返回后继续沿用旧值
+- **WHEN** startup `tau` is negative or nonfinite, or an initialized node receives a change to `tau` or `publish_prediction`
+- **THEN** invalid startup fails explicitly and runtime updates fail with restart guidance rather than reporting success while retaining old values
 
+#### Scenario: Calculated calibration is shared
+- **WHEN** native 1920 by 1200 input uses a 4 mm lens and 3 micrometer pixels with no focal overrides
+- **THEN** prediction and line-of-sight output both use focal values near `1333.3333333333333` and center `(960,600)`
 ### Requirement: ROS 消息队列和可靠性按观测用途配置
 
 QoS 表示 ROS 消息可靠性及队列深度。RK3576 SHALL 使用 best-effort、depth 10 接收 `/fpv/gimbal`，使用 best-effort、depth 100 接收 `/mavros/imu/data`。后者 SHALL 只用于记录原消息，不替代相机姿态。`/fpv/tracker_image` SHALL 使用 best-effort、depth 1。框与 LOS SHALL 各使用 reliable、depth 10。其他业务端点 SHALL 保留既有 QoS。图像 QoS 改变 MUST NOT 启用 ROS 预览。

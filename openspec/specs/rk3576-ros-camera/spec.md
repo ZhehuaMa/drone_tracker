@@ -8,64 +8,68 @@
 
 ### Requirement: 相机入口和配置显式且固定
 
-正式节点 SHALL 接受 video 加一个或多个十进制数字的相机简写，以及绝对 /dev 设备路径，并核验实际设备能力。专用 rk3576_camera.launch.py SHALL 接受 params_file 和显式 video_source，仅覆盖输入路径。相机 SHALL 显式配置传感器型号（`sensor_model`，取值 `ar0234` 或 `sc233hgs`，未显式设置时默认 `ar0234`）、媒体设备、传感器实体、尺寸、设备帧率及 capture_mode。capture_mode SHALL 为 continuous 或 software_trigger。软件模式 SHALL 提供范围 1 至设备 fps 的有限 trigger_rate_hz，连续模式 SHALL 为零。当 `sensor_model` 为 `sc233hgs` 时，capture_mode SHALL 只能为 continuous；配置为 software_trigger SHALL 在初始化阶段明确拒绝并说明该型号不支持软件触发，不得静默按连续模式启动。参数前缀 SHALL 为 mv_camera，型号、媒体、传感器及缓冲字段分别为 sensor_model、media_device、sensor_entity、buffer_count。
+The production node SHALL accept camera shorthand consisting of `video` followed by one or more decimal digits, and absolute `/dev` paths. It SHALL verify actual device capabilities. `rk3576_camera.launch.py` SHALL accept `params_file` and explicit `video_source`, and override only the input path. Camera configuration SHALL identify the sensor model, media device, sensor entity, dimensions, device frame rate, and `capture_mode`. `mv_camera.sensor_model` SHALL accept `ar0234` or `sc233hgs`, with `ar0234` as the default when omitted. Capture mode SHALL be `continuous` or `software_trigger`. Software triggering SHALL require a finite `trigger_rate_hz` between 1 and device fps; continuous mode SHALL require zero. SC233HGS software triggering SHALL fail during initialization with a clear unsupported-mode error. Camera fields SHALL use the `mv_camera` prefix and retain `sensor_model`, `media_device`, `sensor_entity`, and `buffer_count` names.
 
-相机 SHALL 要求 use_history_timestamp=false、use_sim_time=false。`need_save` SHALL 仅控制 ROS bag 消息记录，不得因其为 true 而拒绝相机初始化。模型路径 SHALL 遵守现有四文件角色规则。camera.fx/fy/cx/cy SHALL 全部显式且有限，fx/fy SHALL 为正；它们表示实际图像像素坐标中的焦距和主点，MUST NOT 再按输出尺寸缩放。运行期修改输入、模式、频率、内参、模型、算法、时钟、记录及传感器型号配置 SHALL 明确拒绝。
+Camera input SHALL require `use_history_timestamp=false` and `use_sim_time=false`. `need_save` SHALL control only ROS message recording and MUST NOT cause camera initialization to fail merely because it is true. Model paths SHALL retain the existing four-file role rules. Camera geometry SHALL follow `camera-intrinsics`: each omitted `camera.fx/fy` SHALL be derived from physical inputs, valid explicit focal overrides SHALL remain in delivered-image pixels, and the center SHALL be calculated from the delivered resolution. An intrinsic is a camera geometry value used to convert image pixels into camera directions. The node SHALL reject legacy ROS `camera.cx/cy` inputs with migration guidance. Runtime changes to input, mode, rates, intrinsics, models, algorithms, clocks, recording, or sensor model SHALL fail explicitly.
 
-录像 SHALL 使用独立的 `recording.*` 启动参数并遵守 `rk3576-camera-recording`。仅 SC233HGS 相机 SHALL 实际启用 `recording.enabled=true` 指定的原画面录像。RK3576 AR0234 或视频输入设置该值时，节点 SHALL 完成初始化，并在 ON 后明确报告该录像不受支持，不得静默宣称已录像。SC233HGS 的录像专属配置无效时，节点 SHALL 完成初始化，并在 ON 后报告该轮录像失败。运行期修改 `recording.*` SHALL 明确拒绝。关闭录像 SHALL 保持相机配置及其模式，不创建录像进程或视频文件。持续预览模式指 RK3576 正式相机输入且 osd.enabled=true。该模式 SHALL 初始化成功后自动采集并显示，跟踪和记录仍等待 ON。osd.enabled=false SHALL 保持原 ON/OFF 采集行为。新录像 MUST NOT 自动打开 ROS bag。
+Original-camera recording SHALL use independent `recording.*` startup parameters and follow `rk3576-camera-recording`. Only SC233HGS camera input SHALL actually enable the recording requested by `recording.enabled=true`. An AR0234 or video input requesting it SHALL complete node initialization and explicitly report unsupported recording after ON. Invalid SC233HGS recording-only configuration SHALL complete node initialization and report recording failure for that round after ON. Runtime `recording.*` changes SHALL fail. Disabled recording SHALL preserve capture configuration and mode without creating recording processes or video files. Continuous preview means RK3576 production camera input with `osd.enabled=true`; it SHALL capture and display after successful initialization while tracking and recording wait for ON. With `osd.enabled=false`, capture SHALL retain the original ON/OFF lifecycle. Original-camera recording MUST NOT implicitly enable a ROS bag, which is a recording of ROS messages.
 
 #### Scenario: 合法软件模式
-- **WHEN** 配置 `sensor_model=ar0234`、1920×1200、设备 fps=60、software_trigger、trigger_rate_hz=20，以及合法模型与内参
-- **THEN** osd.enabled=false 时初始化后等待 ON，不自动拍摄，不把触发频率当作设备 fps
+- **WHEN** AR0234 uses 1920 by 1200 input, device fps 60, software triggering at 20 Hz, valid models, and resolvable intrinsics
+- **THEN** with `osd.enabled=false`, initialization waits for ON without capturing and does not treat trigger rate as device fps
 
 #### Scenario: 多位设备号
-- **WHEN** video_source=video10 或 /dev/video10 且设备满足其余配置
-- **THEN** 按相机设备处理，不作为视频文件打开
+- **WHEN** `video_source=video10` or `/dev/video10` satisfies the other camera requirements
+- **THEN** the node treats it as a camera device rather than a video file
 
 #### Scenario: 标定前使用模拟内参
-- **WHEN** 1920×1200 图像显式配置用户确认的模拟内参 fx=fy=1000.0、cx=960.0、cy=600.0
-- **THEN** 系统 SHALL 允许继续接入测试；配置与验收记录 SHALL 标明模拟值来源，MUST NOT 将结果作为实测标定或旋转补偿精度验收；正式标定后 SHALL 替换四值并重启节点
+- **WHEN** 1920 by 1200 input supplies user-confirmed simulated `fx=fy=1000.0` and omits center inputs
+- **THEN** integration testing is permitted with calculated center `(960,600)`, and evidence identifies the simulated source without claiming measured calibration or rotation accuracy
+- **THEN** applying measured focal calibration requires replacing the overrides and restarting
 
 #### Scenario: 记录请求
-- **WHEN** 相机配置 need_save=true
-- **THEN** 初始化成功并等待 ON 启动记录；持续预览可先显示，ON 后尝试创建 ROS bag，不因此启动相机视频录像
+- **WHEN** camera input requests `need_save=true`
+- **THEN** initialization succeeds and ON attempts ROS bag recording; continuous preview can display earlier and this request does not enable original-camera recording
 
 #### Scenario: 运行期改频率
-- **WHEN** 已初始化的节点收到修改 mv_camera.trigger_rate_hz 的参数请求
-- **THEN** 返回失败并说明需重启节点应用配置
+- **WHEN** an initialized node receives an update to `mv_camera.trigger_rate_hz`
+- **THEN** it rejects the update and explains that restart is required
 
 #### Scenario: 合法 SC233HGS 连续配置
-- **WHEN** 配置 `sensor_model=sc233hgs`、capture_mode=continuous、trigger_rate_hz=0，以及合法模型与内参
-- **THEN** 初始化后跟踪等待 ON；osd.enabled=true 时自动预览，否则采集也等待 ON；不发送任何触发命令，不要求提供触发相关参数
+- **WHEN** SC233HGS uses continuous capture, zero trigger rate, valid models, and resolvable intrinsics
+- **THEN** tracking waits for ON; OSD-enabled preview starts automatically, other capture waits for ON, and no trigger command is sent or trigger-specific configuration required
 
 #### Scenario: SC233HGS 配置软件触发被拒绝
-- **WHEN** 配置 `sensor_model=sc233hgs` 且 capture_mode=software_trigger
-- **THEN** 初始化明确失败，说明该型号不支持软件触发，不开始采集，也不静默改为连续模式
+- **WHEN** SC233HGS requests software triggering
+- **THEN** initialization reports that the sensor does not support that mode without starting capture or silently switching to continuous mode
 
 #### Scenario: 运行期改传感器型号
-- **WHEN** 已初始化的节点收到修改 `mv_camera.sensor_model` 的参数请求
-- **THEN** 返回失败并说明需重启节点应用配置
+- **WHEN** an initialized node receives an update to `mv_camera.sensor_model`
+- **THEN** it rejects the update and explains that restart is required
 
 #### Scenario: 独立录像配置
-- **WHEN** SC233HGS 相机配置 need_save=true、recording.enabled=true 且录像配置合法
-- **THEN** 节点完成初始化，跟踪与记录等待 ON；持续预览自动显示，ON 后分别尝试 bag 与原画面录像，视频录像不受 visualized_result 或 OSD 开关影响
+- **WHEN** SC233HGS requests `need_save=true` and valid `recording.enabled=true`
+- **THEN** initialization succeeds, continuous preview may display, and ON independently attempts the ROS bag and original-camera video sessions regardless of debug-image or OSD switches
 
 #### Scenario: 运行中修改录像周期
-- **WHEN** 节点运行中请求修改 recording.sync_interval_ms
-- **THEN** 明确拒绝并说明需重启节点应用
+- **WHEN** a running node receives a change to `recording.sync_interval_ms`
+- **THEN** it rejects the change and explains that restart is required
 
 #### Scenario: 其他输入启用新录像
-- **WHEN** RK3576 AR0234 或视频文件输入配置 recording.enabled=true
-- **THEN** 节点完成初始化，ON 后明确报告独立视频录像不可用；need_save 仍按其值控制 bag
+- **WHEN** AR0234 or video input requests `recording.enabled=true`
+- **THEN** initialization succeeds and ON explicitly reports independent video recording unavailable while `need_save` retains control of ROS bag recording
 
 #### Scenario: Jetson 输入行为保留
-- **WHEN** Jetson 输入配置 recording.enabled=true
-- **THEN** 仍按 Jetson 既有规则拒绝该配置，不因 RK3576 的记录拆分改变参考实现
+- **WHEN** Jetson input requests `recording.enabled=true`
+- **THEN** the existing Jetson rule rejects that configuration independently of the RK3576 recording split
 
 #### Scenario: AR0234 持续预览
-- **WHEN** 合法 AR0234 软件采集配置显式 osd.enabled=true，尚未 ON
-- **THEN** 服务开流后按配置周期采集并输出预览，但不调用检测跟踪；话题 OFF 不停止传感器周期采集
+- **WHEN** valid AR0234 software capture has `osd.enabled=true` before ON
+- **THEN** service startup captures at the configured period and displays preview without invoking tracking; OFF does not stop periodic sensor capture
 
+#### Scenario: Physical focal values replace static examples
+- **WHEN** native 1920 by 1200 camera input uses a 4 mm lens, 3 micrometer pixels, and omits focal overrides and center inputs
+- **THEN** initialization resolves `fx=fy` near `1333.3333333333333` and center `(960,600)`
 ### Requirement: ON 和 OFF 控制完整运行轮次
 
 非持续预览模式的 ON SHALL 启动整轮采集与跟踪，MUST NOT 解释为单次拍照命令。软件模式 SHALL 在采集就绪后开始周期触发。连续模式 SHALL 不发送触发命令。OFF SHALL 停止后续触发并结束本轮，重复 ON 不增加工作线程，空闲 OFF 安全。启动失败 SHALL 回滚已有资源。首帧超时 SHALL 遵守相机帧源契约。

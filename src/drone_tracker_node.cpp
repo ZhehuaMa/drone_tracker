@@ -6,6 +6,9 @@
 #include <unordered_map>
 #include <algorithm>
 #include <filesystem>
+#include <iomanip>
+#include <locale>
+#include <sstream>
 #include <stdexcept>
 
 #include "platform/frame_source_ops.h"
@@ -71,8 +74,13 @@ DroneTrackerNode::DroneTrackerNode(cpu_affinity::Transition transition, const rc
         identity << ",\"config\":{";
         bool first{true};
         for (const auto &name : list_parameters({}, 10).names) {
+            if (name == "camera.fx" || name == "camera.fy") { continue; }
             if (!first) { identity << ','; } first = false;
             identity << std::quoted(name) << ':' << std::quoted(get_parameter(name).value_to_string());
+        }
+        for (const auto &entry : intrinsicsMetadata()) {
+            if (!first) { identity << ','; } first = false;
+            identity << std::quoted(entry.first) << ':' << std::quoted(entry.second);
         }
         identity << "},\"models\":{";
         first = true;
@@ -134,6 +142,14 @@ DroneTrackerNode::DroneTrackerNode(cpu_affinity::Transition transition, const rc
             if (name.rfind("osd.", 0) == 0) {
                 result.successful = false;
                 result.reason = "OSD startup parameters cannot change at runtime: " + name;
+                break;
+            }
+            if (name.rfind("camera.", 0) == 0 || name == "mv_camera.focal_length_mm"
+                || name == "mv_camera.pixel_size_um" || name == "mv_camera.width_px"
+                || name == "mv_camera.height_px" || name == "mv_camera.output_width_px"
+                || name == "mv_camera.output_height_px") {
+                result.successful = false;
+                result.reason = "Camera geometry is fixed at startup; restart the node to apply it: " + name;
                 break;
             }
 #ifdef DRONE_TRACKER_RK3576
@@ -850,6 +866,21 @@ void DroneTrackerNode::setupDisplay(std::unique_ptr<osd::DisplayBackend> backend
         });
 }
 
+std::vector<std::pair<std::string, std::string>> DroneTrackerNode::intrinsicsMetadata() const {
+    const auto number{[](double value) {
+        std::ostringstream text{};
+        text.imbue(std::locale::classic());
+        text << std::setprecision(std::numeric_limits<double>::max_digits10) << value;
+        return text.str();
+    }};
+    return {{"camera.fx", number(cam_intrinsics_.fx)}, {"camera.fy", number(cam_intrinsics_.fy)},
+        {"camera.cx", number(cam_intrinsics_.px)}, {"camera.cy", number(cam_intrinsics_.py)},
+        {"intrinsics.fx_source", cam_intrinsics_.fx_supplied ? "supplied" : "calculated"},
+        {"intrinsics.fy_source", cam_intrinsics_.fy_supplied ? "supplied" : "calculated"},
+        {"intrinsics.delivered_width_px", std::to_string(cam_intrinsics_.width)},
+        {"intrinsics.delivered_height_px", std::to_string(cam_intrinsics_.height)}};
+}
+
 void DroneTrackerNode::setup(PlatformFactory &factory)
 {
     // Initialize publishers, subscribers, and services here
@@ -860,23 +891,10 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
     for (const auto *name : {"use_sim_time", "use_history_timestamp"}) {
         if (get_parameter(name).as_bool()) { throw std::invalid_argument(std::string{name} + " must be false"); }
     }
-    double *values[]{&cam_intrinsics_.fx, &cam_intrinsics_.fy, &cam_intrinsics_.px, &cam_intrinsics_.py};
-    const char *names[]{"camera.fx", "camera.fy", "camera.cx", "camera.cy"};
-    for (int i{0}; i < 4; ++i) {
-        *values[i] = get_parameter(names[i]).as_double();
-        if (!std::isfinite(*values[i]) || (i < 2 && *values[i] <= 0)) {
-            throw std::invalid_argument(std::string{names[i]} + " requires a finite explicit pixel value; fx/fy > 0");
-        }
-    }
 #endif
 
-#ifdef DRONE_TRACKER_RK3576
-    publish_prediction_ = get_parameter("publish_prediction").as_bool();
-    observation_builder_ = std::make_unique<TargetObservationBuilder>(cam_intrinsics_.fx, cam_intrinsics_.fy,
-        cv::Point2d{cam_intrinsics_.px, cam_intrinsics_.py}, get_parameter("los.rate_filter_tau").as_double());
-#endif
     int width_px, height_px, output_width_px, output_height_px, fps;
-    float pixel_size_um, focal_length_mm;
+    double pixel_size_um, focal_length_mm;
     bool flip, mirror;
     this->get_parameter("mv_camera.width_px", width_px);
     this->get_parameter("mv_camera.height_px", height_px);
@@ -899,6 +917,33 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
 #endif
 #ifdef DRONE_TRACKER_RK3576
     camera_input_ = is_camera;
+#endif
+
+    const auto &overrides{get_node_parameters_interface()->get_parameter_overrides()};
+    CameraIntrinsicsInput intrinsics_input{};
+    if (overrides.count("camera.fx")) { intrinsics_input.fx = get_parameter("camera.fx").as_double(); }
+    if (overrides.count("camera.fy")) { intrinsics_input.fy = get_parameter("camera.fy").as_double(); }
+    intrinsics_input.focal_length_mm = focal_length_mm;
+    intrinsics_input.pixel_size_um = pixel_size_um;
+    intrinsics_input.reference_width = width_px;
+    intrinsics_input.reference_height = height_px;
+    if (!is_camera && (!intrinsics_input.fx || !intrinsics_input.fy)) {
+        for (const char *name : {"mv_camera.focal_length_mm", "mv_camera.pixel_size_um",
+                                "mv_camera.width_px", "mv_camera.height_px"}) {
+            if (!overrides.count(name)) {
+                throw std::invalid_argument(std::string{name}
+                    + " must be explicitly supplied for the recording camera when deriving ROS video intrinsics");
+            }
+        }
+    }
+    const auto resolve_intrinsics{[&](int width, int height) {
+        intrinsics_input.delivered_width = width;
+        intrinsics_input.delivered_height = height;
+        cam_intrinsics_ = resolveCameraIntrinsics(intrinsics_input);
+    }};
+#ifdef DRONE_TRACKER_RK3576
+    // Native camera sources forbid resizing. Freeze owned recording metadata before constructing the source.
+    if (is_camera) { resolve_intrinsics(width_px, height_px); }
 #endif
 
     FrameSourceConfig source_config{};
@@ -982,7 +1027,11 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
             auto names{list_parameters({}, 100).names};
             std::sort(names.begin(), names.end());
             for (const auto &name : names) {
+                if (name == "camera.fx" || name == "camera.fy") { continue; }
                 identity << name << '=' << get_parameter(name).value_to_string() << '\n';
+            }
+            for (const auto &entry : intrinsicsMetadata()) {
+                identity << entry.first << '=' << entry.second << '\n';
             }
             const std::filesystem::path models{
                 std::filesystem::path{ament_index_cpp::get_package_share_directory(ROS_PACKAGE_NAME)} / "models"};
@@ -1003,24 +1052,31 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
     auto source{factory.createFrameSource(source_config)};
     if (!source) { throw std::runtime_error(source.error.describe()); }
     mv_camera_ = std::move(source.value);
-    mv_camera_->getImageSize(output_width_px, output_height_px);
-
-#ifndef DRONE_TRACKER_RK3576
-    // Assuming square pixels for simplicity
-    float scale_ratio_w = static_cast<float>(output_width_px) / static_cast<float>(width_px);
-    float scale_ratio_h = static_cast<float>(output_height_px) / static_cast<float>(height_px);
-
-    cam_intrinsics_.fx = focal_length_mm * 1000.0 / pixel_size_um * scale_ratio_w;
-    cam_intrinsics_.fy = focal_length_mm * 1000.0 / pixel_size_um * scale_ratio_h;
-    cam_intrinsics_.px = output_width_px / 2.0;
-    cam_intrinsics_.py = output_height_px / 2.0;
-
+    if (!mv_camera_->getImageSize(output_width_px, output_height_px)
+        || output_width_px <= 0 || output_height_px <= 0) {
+        throw std::invalid_argument("Input source image-size query failed or returned nonpositive dimensions");
+    }
+#ifdef DRONE_TRACKER_RK3576
+    if (is_camera) {
+        if (output_width_px != width_px || output_height_px != height_px) {
+            throw std::invalid_argument("Native camera delivered dimensions differ from configured recording geometry");
+        }
+    } else {
+        resolve_intrinsics(output_width_px, output_height_px);
+    }
+    publish_prediction_ = get_parameter("publish_prediction").as_bool();
+    observation_builder_ = std::make_unique<TargetObservationBuilder>(cam_intrinsics_.fx, cam_intrinsics_.fy,
+        cv::Point2d{cam_intrinsics_.px, cam_intrinsics_.py}, get_parameter("los.rate_filter_tau").as_double());
+#else
+    resolve_intrinsics(output_width_px, output_height_px);
 #endif
     double fov_deg_w = std::atan2(output_width_px * 0.5, cam_intrinsics_.fx) * 180.0 / M_PI * 2.0;
     double fov_deg_h = std::atan2(output_height_px * 0.5, cam_intrinsics_.fy) * 180.0 / M_PI * 2.0;
 
-    RCLCPP_INFO(this->get_logger(), "Camera Intrinsics: fx=%.2f, fy=%.2f, px=%.2f, py=%.2f", 
-        cam_intrinsics_.fx, cam_intrinsics_.fy, cam_intrinsics_.px, cam_intrinsics_.py);
+    RCLCPP_INFO(this->get_logger(), "Camera Intrinsics: fx=%.17g (%s), fy=%.17g (%s), cx=%.17g, cy=%.17g",
+        cam_intrinsics_.fx, cam_intrinsics_.fx_supplied ? "supplied" : "calculated",
+        cam_intrinsics_.fy, cam_intrinsics_.fy_supplied ? "supplied" : "calculated",
+        cam_intrinsics_.px, cam_intrinsics_.py);
     RCLCPP_INFO(this->get_logger(), "Camera FOV: horizontal=%.2f deg, vertical=%.2f deg", fov_deg_w, fov_deg_h);
 
     TrackerSettings tracker_settings;

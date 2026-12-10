@@ -2,7 +2,7 @@
 # ON still starts tracking and enabled recording/bag sessions; OFF keeps preview running.
 # SC233HGS 生产模板：以 HZ-RK3576_WuKong Board 当前 camera.yaml 为参数基线。
 # /opt/drone_tracker/... 是目标生产板运行路径，不是本机或打包容器路径。
-# camera 内参是模拟值，并非镜头实测标定；正式使用前须标定并替换。
+# Derived camera geometry uses the configured lens and pixel pitch; it is not measured calibration.
 # 部署前须用 v4l2-ctl --list-devices 和 media-ctl -p 复核 /dev 设备及采集格式。
 drone_tracker_node:
   ros__parameters:
@@ -135,11 +135,11 @@ drone_tracker_node:
       battery_cells: 0
     use_history_timestamp: false
     use_sim_time: false
-    camera:
-      fx: 1333.3
-      fy: 1333.3
-      cx: 960.0
-      cy: 600.0
+    # Optional measured focal overrides; uncomment the mapping and the desired axes.
+    # camera:
+    #   fx: 1333.3333333333333  # Optional measured value in delivered-image pixels.
+    #   fy: 1333.3333333333333  # Each axis can be overridden independently.
+    # The center is always half the delivered frame dimensions; do not supply cx/cy.
     tracker:
       yolo_engine: /opt/drone_tracker/models/balloon_best_zoo6_int8_fp16_cls.rknn
       nano_backbone: ''

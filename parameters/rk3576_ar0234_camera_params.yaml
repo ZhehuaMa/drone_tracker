@@ -1,5 +1,5 @@
 # AR0234 software-trigger template: waits for ON; fill all model paths first.
-# Camera intrinsics are simulated, not measured lens calibration. Before deployment, use
+# Derived geometry is an approximation, not measured lens calibration. Before deployment, use
 # v4l2-ctl --list-devices and media-ctl -p to verify device topology, sensor and format.
 drone_tracker_node:
   ros__parameters:
@@ -146,14 +146,12 @@ drone_tracker_node:
       battery_cells: 0  # Zero means unknown; do not infer cell count from voltage.
     use_history_timestamp: false
     use_sim_time: false
-    # Simulated intrinsics for 1920x1200 input, in source pixels.
-    # fx/fy=1333.3 are chosen integration values; cx/cy are the image center.
-    # These values do not establish calibration or rotation accuracy. Replace after calibration.
-    camera:
-      fx: 1333.3
-      fy: 1333.3
-      cx: 960.0
-      cy: 600.0
+    # Derived geometry assumes the configured lens/pixel pitch and no crop or binning.
+    # Optional measured focal overrides; uncomment the mapping and the desired axes.
+    # camera:
+    #   fx: 1333.3333333333333  # Optional measured value in delivered-image pixels.
+    #   fy: 1333.3333333333333  # Each axis can be overridden independently.
+    # The center is always half the delivered frame dimensions; do not supply cx/cy.
     tracker:
       # Supply four explicit files; relative paths resolve below package share/models.
       yolo_engine: ""
@@ -218,5 +216,5 @@ drone_tracker_node:
       output_height_px: 0
       flip: false
       mirror: false
-      pixel_size_um: 3.0  # RK3576 does not derive camera intrinsics from this field.
+      pixel_size_um: 3.0  # Sensor pixel pitch in micrometers; assumes square pixels.
       focal_length_mm: 4.0

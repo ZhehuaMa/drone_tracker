@@ -1,0 +1,548 @@
+firefly
+Linux firefly 6.1.141-rt52 #14 SMP Tue Aug 11 13:35:04 CST 2026 aarch64 aarch64 aarch64 GNU/Linux
+PRETTY_NAME="Ubuntu 22.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="22.04"
+VERSION="22.04.5 LTS (Jammy Jellyfish)"
+VERSION_CODENAME=jammy
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=jammy
+Firefly ROC-RK3576-PC-EXT Linux HDMI
+Architecture:                            aarch64
+CPU op-mode(s):                          32-bit, 64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  8
+On-line CPU(s) list:                     0-7
+Vendor ID:                               ARM
+Model name:                              Cortex-A53
+Model:                                   4
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+Stepping:                                r0p4
+CPU max MHz:                             2016.0000
+CPU min MHz:                             408.0000
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid
+Model name:                              Cortex-A72
+Model:                                   0
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+Stepping:                                r1p0
+CPU max MHz:                             2208.0000
+CPU min MHz:                             408.0000
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid
+L1d cache:                               256 KiB (8 instances)
+L1i cache:                               320 KiB (8 instances)
+L2 cache:                                1.5 MiB (2 instances)
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Not affected
+Vulnerability Spec store bypass:         Not affected
+Vulnerability Spectre v1:                Mitigation; __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; CSV2, BHB
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsx async abort:           Not affected
+               total        used        free      shared  buff/cache   available
+Mem:           7.7Gi       551Mi       304Mi       6.0Mi       6.9Gi       7.1Gi
+Swap:             0B          0B          0B
+Filesystem      Size  Used Avail Use% Mounted on
+overlayroot      51G   26G   23G  53% /
+overlayroot      51G   26G   23G  53% /
+NAME         MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+mmcblk0      179:0    0 58.3G  0 disk 
+├─mmcblk0p1  179:1    0    8M  0 part 
+├─mmcblk0p2  179:2    0    4M  0 part 
+├─mmcblk0p3  179:3    0  128M  0 part /boot
+├─mmcblk0p4  179:4    0  128M  0 part 
+├─mmcblk0p5  179:5    0   32M  0 part 
+├─mmcblk0p6  179:6    0    6G  0 part /root-ro
+└─mmcblk0p7  179:7    0 51.9G  0 part /userdata
+mmcblk0boot0 179:32   0    4M  1 disk 
+mmcblk0boot1 179:64   0    4M  1 disk 
+zram0        254:0    0    0B  0 disk 
+uid=1000(firefly) gid=1000(firefly) groups=1000(firefly),4(adm),6(disk),20(dialout),24(cdrom),27(sudo),29(audio),30(dip),44(video),46(plugdev),50(staff),101(systemd-journal),112(bluetooth),114(pulse-access),117(netdev),1001(docker),1002(lpadmin)
+/usr/bin/g++
+g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
+  UNIT                         LOAD   ACTIVE SUB     DESCRIPTION
+  accounts-daemon.service      loaded active running Accounts Service
+  adbd.service                 loaded active running Adbd for linux
+  bluetooth.service            loaded active running Bluetooth service
+  dbus.service                 loaded active running D-Bus System Message Bus
+  getty@tty1.service           loaded active running Getty on tty1
+  lightdm.service              loaded active running Light Display Manager
+  ModemManager.service         loaded active running Modem Manager
+  NetworkManager.service       loaded active running Network Manager
+  packagekit.service           loaded active running PackageKit Daemon
+  polkit.service               loaded active running Authorization Manager
+  rknn_server.service          loaded active running start rknn_server service
+  rsyslog.service              loaded active running System Logging Service
+  serial-getty@ttyFIQ0.service loaded active running Serial Getty on ttyFIQ0
+  ssh.service                  loaded active running OpenBSD Secure Shell server
+  systemd-journald.service     loaded active running Journal Service
+  systemd-logind.service       loaded active running User Login Management
+  systemd-resolved.service     loaded active running Network Name Resolution
+  systemd-timesyncd.service    loaded active running Network Time Synchronization
+  systemd-udevd.service        loaded active running Rule-based Manager for Device Events and Files
+  udisks2.service              loaded active running Disk Manager
+  upower.service               loaded active running Daemon for power management
+  user@0.service               loaded active running User Manager for UID 0
+  user@1000.service            loaded active running User Manager for UID 1000
+  wpa_supplicant.service       loaded active running WPA supplicant
+
+LOAD   = Reflects whether the unit definition was properly loaded.
+ACTIVE = The high-level unit activation state, i.e. generalization of SUB.
+SUB    = The low-level unit activation state, values depend on unit type.
+24 loaded units listed.
+crw-rw----+ 1 root video  226,   0 Oct 20 14:21 /dev/dri/card0
+crw-rw----+ 1 root video  226,   1 Oct 20 14:21 /dev/dri/card1
+crw-rw----+ 1 root render 226, 128 Oct 20 14:21 /dev/dri/renderD128
+crw-rw----+ 1 root render 226, 129 Oct 20 14:21 /dev/dri/renderD129
+crw-rw----+ 1 root video  248,   0 Oct 20 14:21 /dev/media0
+crw-rw----+ 1 root video   81,  13 Oct 20 14:21 /dev/v4l-subdev2
+crw-rw----+ 1 root video   81,   0 Oct 20 14:21 /dev/video0
+
+/dev/dri/by-path:
+total 0
+lrwxrwxrwx 1 root root  8 Oct 20 14:21 platform-27700000.npu-card -> ../card1
+lrwxrwxrwx 1 root root 13 Oct 20 14:21 platform-27700000.npu-render -> ../renderD129
+lrwxrwxrwx 1 root root  8 Oct 20 14:21 platform-display-subsystem-card -> ../card0
+lrwxrwxrwx 1 root root 13 Oct 20 14:21 platform-display-subsystem-render -> ../renderD128
+Media controller API version 6.1.141
+
+Media device information
+------------------------
+driver          rkcif
+model           rkcif-mipi-lvds1
+serial          
+bus info        platform:rkcif-mipi-lvds1
+hw revision     0x0
+driver version  6.1.141
+
+Device topology
+- entity 1: stream_cif_mipi_id0 (1 pad, 11 links)
+            type Node subtype V4L flags 0
+            device node name /dev/video0
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 [ENABLED]
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 5: stream_cif_mipi_id1 (1 pad, 11 links)
+            type Node subtype V4L flags 0
+            device node name /dev/video1
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 [ENABLED]
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 9: stream_cif_mipi_id2 (1 pad, 11 links)
+            type Node subtype V4L flags 0
+            device node name /dev/video2
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 [ENABLED]
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 13: stream_cif_mipi_id3 (1 pad, 11 links)
+             type Node subtype V4L flags 0
+             device node name /dev/video3
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 [ENABLED]
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 17: rkcif_scale_ch0 (1 pad, 11 links)
+             type Node subtype V4L flags 0
+             device node name /dev/video4
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 [ENABLED]
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 21: rkcif_scale_ch1 (1 pad, 11 links)
+             type Node subtype V4L flags 0
+             device node name /dev/video5
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 [ENABLED]
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 25: rkcif_scale_ch2 (1 pad, 11 links)
+             type Node subtype V4L flags 0
+             device node name /dev/video6
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 [ENABLED]
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 29: rkcif_scale_ch3 (1 pad, 11 links)
+             type Node subtype V4L flags 0
+             device node name /dev/video7
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 [ENABLED]
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 33: rkcif_tools_id0 (1 pad, 11 links)
+             type Node subtype V4L flags 0
+             device node name /dev/video8
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 [ENABLED]
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 37: rkcif_tools_id1 (1 pad, 11 links)
+             type Node subtype V4L flags 0
+             device node name /dev/video9
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 [ENABLED]
+		<- "rockchip-mipi-csi2":11 []
+
+- entity 41: rkcif_tools_id2 (1 pad, 11 links)
+             type Node subtype V4L flags 0
+             device node name /dev/video10
+	pad0: Sink
+		<- "rockchip-mipi-csi2":1 []
+		<- "rockchip-mipi-csi2":2 []
+		<- "rockchip-mipi-csi2":3 []
+		<- "rockchip-mipi-csi2":4 []
+		<- "rockchip-mipi-csi2":5 []
+		<- "rockchip-mipi-csi2":6 []
+		<- "rockchip-mipi-csi2":7 []
+		<- "rockchip-mipi-csi2":8 []
+		<- "rockchip-mipi-csi2":9 []
+		<- "rockchip-mipi-csi2":10 []
+		<- "rockchip-mipi-csi2":11 [ENABLED]
+
+- entity 45: rockchip-mipi-csi2 (12 pads, 122 links)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev0
+	pad0: Sink
+		[fmt:Y8_1X8/1920x1200 field:none
+		 crop.bounds:(0,0)/1920x1200
+		 crop:(0,0)/1920x1200]
+		<- "rockchip-csi2-dphy0":1 [ENABLED]
+	pad1: Source
+		[fmt:Y8_1X8/1920x1200 field:none
+		 crop.bounds:(0,0)/1920x1200
+		 crop:(0,0)/1920x1200]
+		-> "stream_cif_mipi_id0":0 [ENABLED]
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 []
+	pad2: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 [ENABLED]
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 []
+	pad3: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 [ENABLED]
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 []
+	pad4: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 [ENABLED]
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 []
+	pad5: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 [ENABLED]
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 []
+	pad6: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 [ENABLED]
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 []
+	pad7: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 [ENABLED]
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 []
+	pad8: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 [ENABLED]
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 []
+	pad9: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 [ENABLED]
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 []
+	pad10: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 [ENABLED]
+		-> "rkcif_tools_id2":0 []
+	pad11: Source
+		-> "stream_cif_mipi_id0":0 []
+		-> "stream_cif_mipi_id1":0 []
+		-> "stream_cif_mipi_id2":0 []
+		-> "stream_cif_mipi_id3":0 []
+		-> "rkcif_scale_ch0":0 []
+		-> "rkcif_scale_ch1":0 []
+		-> "rkcif_scale_ch2":0 []
+		-> "rkcif_scale_ch3":0 []
+		-> "rkcif_tools_id0":0 []
+		-> "rkcif_tools_id1":0 []
+		-> "rkcif_tools_id2":0 [ENABLED]
+
+- entity 58: rockchip-csi2-dphy0 (2 pads, 2 links)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev1
+	pad0: Sink
+		[fmt:Y8_1X8/1920x1200@100/6000 field:none]
+		<- "m00_b_mvcam 4-003b":0 [ENABLED]
+	pad1: Source
+		[fmt:Y8_1X8/1920x1200 field:none]
+		-> "rockchip-mipi-csi2":0 [ENABLED]
+
+- entity 63: m00_b_mvcam 4-003b (1 pad, 1 link)
+             type V4L2 subdev subtype Sensor flags 0
+             device node name /dev/v4l-subdev2
+	pad0: Source
+		[fmt:Y8_1X8/1920x1200@100/6000 field:none]
+		-> "rockchip-csi2-dphy0":0 [ENABLED]
+
+Driver Info:
+	Driver version   : 6.1.141
+	Capabilities     : 0x00000000
+
+User Controls
+
+                   trigger_mode 0x00981901 (int)    : min=0 max=2 step=1 default=0 value=0 flags=volatile, execute-on-write
+                    trigger_src 0x00981902 (int)    : min=0 max=1 step=1 default=1 value=1 flags=volatile, execute-on-write
+                    soft_trgone 0x00981903 (button) : value=0 flags=write-only, execute-on-write
+                     frame_rate 0x00981904 (int)    : min=0 max=60 step=1 default=60 value=60 flags=volatile, execute-on-write
+                          roi_x 0x00981905 (int)    : min=0 max=1856 step=8 default=0 value=0
+                          roi_y 0x00981906 (int)    : min=0 max=1136 step=4 default=0 value=0
+
+Image Processing Controls
+
+                 link_frequency 0x009f0901 (intmenu): min=0 max=0 default=0 value=0 (360000000 0x15752a00)
+				0: 360000000 (0x15752a00)
+                     pixel_rate 0x009f0902 (int64)  : min=750000000 max=750000000 step=1 default=750000000 value=750000000 flags=read-only
+lrwxrwxrwx 1 root root 0 Dec 10 14:41 /sys/bus/i2c/devices/4-003b/driver -> ../../../../../bus/i2c/drivers/mvcam
+veye,mvcam/home/firefly/ros-camera-final-20260915/models/fp16/search_backbone.rknn
+/home/firefly/ros-camera-final-20260915/models/fp16/template_backbone.rknn
+/home/firefly/ros-camera-final-20260915/models/fp16/head.rknn
+/home/firefly/ros-camera-final-20260915/models/int8/search_backbone.rknn
+/home/firefly/ros-camera-final-20260915/models/int8/template_backbone.rknn
+/home/firefly/ros-camera-final-20260915/models/int8/head.rknn
+/home/firefly/ros-camera-final-20260915/models/yolo.rknn
+/home/firefly/ros-camera-final-20260915/drone_tracker/lib/drone_tracker/drone_tracker_node
+/home/firefly/benchmarks/nanotrack-zero-copy-check-20260917/head_fp16_producers_int8/model.rknn
+/home/firefly/benchmarks/nanotrack-zero-copy-check-20260917/search_fp16/model.rknn
+/home/firefly/benchmarks/nanotrack-auto-repeat-20260917/template_03/model.rknn
+/home/firefly/benchmarks/nanotrack-auto-repeat-20260917/search_05/model.rknn
+/home/firefly/benchmarks/nanotrack-auto-repeat-20260917/search_03/model.rknn
+/home/firefly/benchmarks/nanotrack-auto-repeat-20260917/search_02/model.rknn
+/home/firefly/benchmarks/nanotrack-auto-repeat-20260917/template_01/model.rknn
+/home/firefly/benchmarks/nanotrack-auto-repeat-20260917/head_05/model.rknn
+/home/firefly/benchmarks/nanotrack-auto-repeat-20260917/head_04/model.rknn
+/home/firefly/benchmarks/nanotrack-auto-repeat-20260917/search_04/model.rknn
+/home/firefly/benchmarks/nanotrack-auto-repeat-20260917/search_01/model.rknn
+/home/firefly/benchmarks/balloon-convert-20260916/balloon_best_zoo6_fp16.rknn
+/home/firefly/benchmarks/balloon-hybrid-20260916/balloon_best_zoo6_int8_fp16_cls.rknn
+/home/firefly/ros-camera-acceptance-20260915-continued/drone_tracker/lib/drone_tracker/drone_tracker_node
+/home/firefly/yolo-fp16-acceptance-20260916/drone_tracker/lib/drone_tracker/drone_tracker_node
+/home/firefly/rknn-install/2.3.2/smoke.rknn
+/home/firefly/drone_tracker-manual/models/nanotrack-fp16/search_backbone.rknn
+/home/firefly/drone_tracker-manual/models/nanotrack-fp16/template_backbone.rknn
+/home/firefly/drone_tracker-manual/models/nanotrack-fp16/head.rknn
+/home/firefly/drone_tracker-manual/models/nanotrack-int8/search_backbone.rknn
+/home/firefly/drone_tracker-manual/models/nanotrack-int8/template_backbone.rknn
+/home/firefly/drone_tracker-manual/models/nanotrack-int8/head.rknn
+/home/firefly/drone_tracker-manual/models/drone.rknn
+/home/firefly/NanoTrack_RK3588_python/weights/track_backbone_X.rknn
+/home/firefly/NanoTrack_RK3588_python/weights/track_backbone_T.rknn
+/home/firefly/NanoTrack_RK3588_python/weights/head.rknn
+/home/firefly/yab26/models/search_backbone.rknn
+/home/firefly/yab26/models/balloon_best_20261207.rknn
+/home/firefly/yab26/models/template_backbone.rknn
+/home/firefly/yab26/models/balloon_best_zoo6_int8_fp16_cls.rknn
+/home/firefly/yab26/models/head.rknn
+/home/firefly/yab26/drone_tracker/lib/drone_tracker/drone_tracker_node
+/home/firefly/Desktop/models/balloon_best_zoo6_int8_fp16_cls.rknn
+/home/firefly/Desktop/models/balloon_best_zoo6_fp16.rknn
+/userdata/rootfs_overlay/tmp/balloon-indoor-finetune-002-synthetic-smoke/fp16.rknn
+/userdata/rootfs_overlay/tmp/balloon-indoor-finetune-002-synthetic-smoke/mixed.rknn
+/userdata/rootfs_overlay/tmp/balloon-indoor-finetune-002-evaluation/fp16.rknn
+/userdata/rootfs_overlay/tmp/balloon-indoor-finetune-002-evaluation/balloon_best_20261207.rknn
+/userdata/rootfs_overlay/tmp/balloon-indoor-finetune-002-evaluation/mixed.rknn
+/userdata/rootfs_overlay/tmp/balloon-indoor-finetune-002-evaluation/balloon_best_zoo6_int8_fp16_cls.rknn
+/userdata/yolo-regression-20261207/execution-01/models/balloon_best_20261207.rknn
+/userdata/yolo-regression-20261208-old/models/balloon_best_zoo6_int8_fp16_cls.rknn
+	librknnrt.so (libc6,AArch64) => /lib/librknnrt.so
+/usr/lib/librknnrt.so
+d31fc19c85b85f6091b2bd0f6af9d962d5264a4e410bfb536402ec92bac738e8  /usr/lib/librknnrt.so
+librknnrt version: 2.3.2 (429f97ae6b@2025-04-09T09:09:27)
+2.3.2 (429f97ae6b@2025-04-09T09:09:27)
+sudo_status=0

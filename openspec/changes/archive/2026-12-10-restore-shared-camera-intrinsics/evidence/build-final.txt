@@ -1,0 +1,194 @@
+Backend: amd64; target: ARM64; image: sha256:025d0aa88983b0646a1b7a4d25cbc13dc96a6206e0148475bbfd5fad15057421
+Install: /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/install/drone_tracker
+Logs: /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/log
+Starting >>> quadrotor_msgs
+Finished <<< quadrotor_msgs [0.27s]
+Starting >>> drone_tracker
+Finished <<< drone_tracker [21.4s]
+
+Summary: 2 packages finished [21.9s]
+install/drone_tracker/lib/drone_tracker/drone_tracker_node: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (GNU/Linux), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, BuildID[sha1]=60b99816935da5d698f56d318fd0201196d1726b, for GNU/Linux 3.7.0, not stripped
+-- Found ament_cmake: 1.3.14 (/opt/ros/humble/share/ament_cmake/cmake)
+-- Found rclcpp: 16.0.21 (/opt/ros/humble/share/rclcpp/cmake)
+-- Found rosidl_generator_c: 3.1.9 (/opt/ros/humble/share/rosidl_generator_c/cmake)
+-- Found rosidl_adapter: 3.1.9 (/opt/ros/humble/share/rosidl_adapter/cmake)
+-- Found rosidl_generator_cpp: 3.1.9 (/opt/ros/humble/share/rosidl_generator_cpp/cmake)
+-- Using all available rosidl_typesupport_c: rosidl_typesupport_fastrtps_c;rosidl_typesupport_introspection_c
+-- Using all available rosidl_typesupport_cpp: rosidl_typesupport_fastrtps_cpp;rosidl_typesupport_introspection_cpp
+-- Found rmw_implementation_cmake: 6.1.4 (/opt/ros/humble/share/rmw_implementation_cmake/cmake)
+-- Found rmw_fastrtps_cpp: 6.2.10 (/opt/ros/humble/share/rmw_fastrtps_cpp/cmake)
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.2")  
+-- Using RMW implementation 'rmw_fastrtps_cpp' as default
+-- Found sensor_msgs: 4.9.2 (/opt/ros/humble/share/sensor_msgs/cmake)
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.2") found components: Crypto 
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /work/ros2_ws/build/native-resource-limit
+Consolidate compiler generated dependencies of target tracking_regression_native_resource_limit
+[100%] Built target tracking_regression_native_resource_limit
+Internal ctest changing into directory: /work/ros2_ws/build/native-resource-limit
+Test project /work/ros2_ws/build/native-resource-limit
+    Start 1: tracking_regression_native_resource_limit
+1/1 Test #1: tracking_regression_native_resource_limit ...   Passed    0.32 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.32 sec
+Internal ctest changing into directory: /work/ros2_ws/build/drone_tracker
+Test project /work/ros2_ws/build/drone_tracker
+      Start  1: camera_intrinsics_tests
+ 1/75 Test  #1: camera_intrinsics_tests ........................   Passed    0.02 sec
+      Start  2: sc233hgs_camera_tests
+ 2/75 Test  #2: sc233hgs_camera_tests ..........................   Passed    0.15 sec
+      Start  3: cpu_affinity_tests
+ 3/75 Test  #3: cpu_affinity_tests .............................   Passed    0.06 sec
+      Start  4: recording_release_capabilities
+ 4/75 Test  #4: recording_release_capabilities .................   Passed    0.21 sec
+      Start  5: deployment_cpu_policy_tests
+ 5/75 Test  #5: deployment_cpu_policy_tests ....................   Passed    1.18 sec
+      Start  6: deployment_package_tests
+ 6/75 Test  #6: deployment_package_tests .......................   Passed    0.19 sec
+      Start  7: deployment_diagnostics_tests
+ 7/75 Test  #7: deployment_diagnostics_tests ...................   Passed    5.66 sec
+      Start  8: deployment_install_policy_tests
+ 8/75 Test  #8: deployment_install_policy_tests ................   Passed    2.16 sec
+      Start  9: ros_transport_tests
+ 9/75 Test  #9: ros_transport_tests ............................   Passed   21.92 sec
+      Start 10: ros_transport_contention_tests
+10/75 Test #10: ros_transport_contention_tests .................   Passed    1.52 sec
+      Start 11: target_observation_tests
+11/75 Test #11: target_observation_tests .......................   Passed    0.02 sec
+      Start 12: ros_video_generate_fixtures
+12/75 Test #12: ros_video_generate_fixtures ....................   Passed    0.27 sec
+      Start 13: ros_video_tests
+13/75 Test #13: ros_video_tests ................................   Passed   28.27 sec
+      Start 14: ros_affinity_initialization_tests
+14/75 Test #14: ros_affinity_initialization_tests ..............   Passed    0.84 sec
+      Start 15: ros_continuous_camera_tests
+15/75 Test #15: ros_continuous_camera_tests ....................   Passed   12.17 sec
+      Start 16: ros_initialization_tests
+16/75 Test #16: ros_initialization_tests .......................   Passed    1.82 sec
+      Start 17: jetson_config_tests
+17/75 Test #17: jetson_config_tests ............................   Passed    0.81 sec
+      Start 18: diagnostic_tests
+18/75 Test #18: diagnostic_tests ...............................   Passed    6.69 sec
+      Start 19: recording_catalog_policy_tests
+19/75 Test #19: recording_catalog_policy_tests .................   Passed    0.02 sec
+      Start 20: recording_transport_tests
+20/75 Test #20: recording_transport_tests ......................   Passed    0.72 sec
+      Start 21: recording_affinity_tests
+21/75 Test #21: recording_affinity_tests .......................   Passed    0.18 sec
+      Start 22: recording_writer_tests
+22/75 Test #22: recording_writer_tests .........................   Passed    0.22 sec
+      Start 23: observation_output_tests
+23/75 Test #23: observation_output_tests .......................   Passed    0.08 sec
+      Start 24: target_los_tests
+24/75 Test #24: target_los_tests ...............................   Passed    0.02 sec
+      Start 25: yolo_output_adapter_tests
+25/75 Test #25: yolo_output_adapter_tests ......................   Passed    8.02 sec
+      Start 26: model_contract_tests
+26/75 Test #26: model_contract_tests ...........................   Passed    0.03 sec
+      Start 27: preprocess_common_tests
+27/75 Test #27: preprocess_common_tests ........................   Passed    0.02 sec
+      Start 28: preprocess_contract_tests
+28/75 Test #28: preprocess_contract_tests ......................   Passed    0.22 sec
+      Start 29: hybrid_tracker_tests
+29/75 Test #29: hybrid_tracker_tests ...........................   Passed    0.10 sec
+      Start 30: platform_contract_tests
+30/75 Test #30: platform_contract_tests ........................   Passed    0.11 sec
+      Start 31: diagnostic_tracker_tests
+31/75 Test #31: diagnostic_tracker_tests .......................   Passed    4.99 sec
+      Start 32: rknn_preprocess_tests
+32/75 Test #32: rknn_preprocess_tests ..........................   Passed    0.13 sec
+      Start 33: recovery_regression_tests
+33/75 Test #33: recovery_regression_tests ......................   Passed    0.09 sec
+      Start 34: platform_selection_tests
+34/75 Test #34: platform_selection_tests .......................   Passed    0.19 sec
+      Start 35: recording_startup_inspect_tests
+35/75 Test #35: recording_startup_inspect_tests ................   Passed    0.97 sec
+      Start 36: osd_yaml_tests
+36/75 Test #36: osd_yaml_tests .................................   Passed    0.05 sec
+      Start 37: osd_mission_state_tests
+37/75 Test #37: osd_mission_state_tests ........................   Passed    0.02 sec
+      Start 38: osd_pipeline_state_tests
+38/75 Test #38: osd_pipeline_state_tests .......................   Passed    0.02 sec
+      Start 39: osd_config_tests
+39/75 Test #39: osd_config_tests ...............................   Passed    0.02 sec
+      Start 40: osd_timing_tests
+40/75 Test #40: osd_timing_tests ...............................   Passed    0.02 sec
+      Start 41: osd_presenter_tests
+41/75 Test #41: osd_presenter_tests ............................   Passed    1.08 sec
+      Start 42: osd_geometry_tests
+42/75 Test #42: osd_geometry_tests .............................   Passed    0.02 sec
+      Start 43: osd_layout_tests
+43/75 Test #43: osd_layout_tests ...............................   Passed    7.52 sec
+      Start 44: osd_short_text_tests
+44/75 Test #44: osd_short_text_tests ...........................   Passed    0.02 sec
+      Start 45: osd_hud_style_tests
+45/75 Test #45: osd_hud_style_tests ............................   Passed    1.40 sec
+      Start 46: osd_rssi_tests
+46/75 Test #46: osd_rssi_tests .................................   Passed    1.25 sec
+      Start 47: osd_telemetry_tests
+47/75 Test #47: osd_telemetry_tests ............................   Passed    0.03 sec
+      Start 48: ros_osd_telemetry_tests
+48/75 Test #48: ros_osd_telemetry_tests ........................   Passed    1.10 sec
+      Start 49: nanotrack_baseline_tests
+49/75 Test #49: nanotrack_baseline_tests .......................   Passed    0.08 sec
+      Start 50: nanotrack_baseline_help
+50/75 Test #50: nanotrack_baseline_help ........................   Passed    0.07 sec
+      Start 51: baseline_rknn_session_tests
+51/75 Test #51: baseline_rknn_session_tests ....................   Passed    0.03 sec
+      Start 52: baseline_rknn_nanotrack_backend_tests
+52/75 Test #52: baseline_rknn_nanotrack_backend_tests ..........   Passed    0.14 sec
+      Start 53: baseline_nanotrack_preprocess_tests
+53/75 Test #53: baseline_nanotrack_preprocess_tests ............   Passed    0.75 sec
+      Start 54: baseline_video_fixtures
+54/75 Test #54: baseline_video_fixtures ........................   Passed    0.27 sec
+      Start 55: baseline_video_observation
+55/75 Test #55: baseline_video_observation .....................   Passed    0.15 sec
+      Start 56: baseline_runner_tests
+56/75 Test #56: baseline_runner_tests ..........................   Passed    1.57 sec
+      Start 57: baseline_code_identity_tests
+57/75 Test #57: baseline_code_identity_tests ...................   Passed    2.77 sec
+      Start 58: search_direct_direct_backend_tests
+58/75 Test #58: search_direct_direct_backend_tests .............   Passed    0.15 sec
+      Start 59: search_direct_direct_failure_tests
+59/75 Test #59: search_direct_direct_failure_tests .............   Passed    0.11 sec
+      Start 60: search_direct_help
+60/75 Test #60: search_direct_help .............................   Passed    0.07 sec
+      Start 61: search_direct_probe_help
+61/75 Test #61: search_direct_probe_help .......................   Passed    0.03 sec
+      Start 62: search_direct_probe_missing_models
+62/75 Test #62: search_direct_probe_missing_models .............   Passed    0.03 sec
+      Start 63: search_direct_missing_config
+63/75 Test #63: search_direct_missing_config ...................   Passed    0.06 sec
+      Start 64: search_direct_video_fixtures
+64/75 Test #64: search_direct_video_fixtures ...................   Passed    0.26 sec
+      Start 65: search_direct_runner_tests
+65/75 Test #65: search_direct_runner_tests .....................   Passed    1.38 sec
+      Start 66: nanotrack_window_tests
+66/75 Test #66: nanotrack_window_tests .........................   Passed    2.76 sec
+      Start 67: nanotrack_window_help
+67/75 Test #67: nanotrack_window_help ..........................   Passed    0.13 sec
+      Start 68: nanotrack_window_performance_tests
+68/75 Test #68: nanotrack_window_performance_tests .............   Passed    0.02 sec
+      Start 69: nanotrack_window_performance_exit_tests
+69/75 Test #69: nanotrack_window_performance_exit_tests ........   Passed    0.18 sec
+      Start 70: tracking_regression_intrinsics_tests
+70/75 Test #70: tracking_regression_intrinsics_tests ...........   Passed    0.03 sec
+      Start 71: tracking_regression_python
+71/75 Test #71: tracking_regression_python .....................   Passed   11.78 sec
+      Start 72: tracking_regression_source_tests
+72/75 Test #72: tracking_regression_source_tests ...............   Passed   67.35 sec
+      Start 73: tracking_regression_round_tests
+73/75 Test #73: tracking_regression_round_tests ................   Passed    2.71 sec
+      Start 74: tracking_regression_cpu_observer_integration
+74/75 Test #74: tracking_regression_cpu_observer_integration ...   Passed    0.16 sec
+      Start 75: tracking_regression_preflight
+75/75 Test #75: tracking_regression_preflight ..................   Passed    2.09 sec
+
+100% tests passed, 0 tests failed out of 75
+
+Total Test time (real) = 207.74 sec
+Build succeeded. ARM64 install: /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/install/drone_tracker
+For packaging pass --install-root /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/install/drone_tracker explicitly.

@@ -1,0 +1,53 @@
+[
+  {
+    "scenario": "camera-lens4",
+    "exit": 0,
+    "duration_seconds": 3.165945576969534,
+    "bbox_messages": 62,
+    "states": [
+      0
+    ],
+    "intrinsics": [
+      1333.3333333333333,
+      1333.3333333333333,
+      960.0,
+      600.0
+    ],
+    "fx_source": "calculated",
+    "fy_source": "calculated"
+  },
+  {
+    "scenario": "camera-lens8",
+    "exit": 0,
+    "duration_seconds": 3.1196139759849757,
+    "bbox_messages": 62,
+    "states": [
+      0
+    ],
+    "intrinsics": [
+      2666.6666666666665,
+      2666.6666666666665,
+      960.0,
+      600.0
+    ],
+    "fx_source": "calculated",
+    "fy_source": "calculated"
+  },
+  {
+    "scenario": "camera-partial",
+    "exit": 0,
+    "duration_seconds": 3.158029834041372,
+    "bbox_messages": 62,
+    "states": [
+      0
+    ],
+    "intrinsics": [
+      900.0,
+      1333.3333333333333,
+      960.0,
+      600.0
+    ],
+    "fx_source": "supplied",
+    "fy_source": "calculated"
+  }
+]

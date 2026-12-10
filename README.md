@@ -45,7 +45,7 @@ The target needs ROS 2 Humble, RKNN Runtime 2.3.2, RKNPU driver 0.9.8, and the r
 For a minimal local-video example:
 
 1. Copy [rk3576_video_params.yaml](parameters/rk3576_video_params.yaml) to your own configuration file.
-2. Fill `camera.fx`, `camera.fy`, `camera.cx`, and `camera.cy` with calibration values in input-image pixels. The supplied `.nan` values intentionally reject an unfinished configuration.
+2. Fill the recording camera's `mv_camera.focal_length_mm`, `pixel_size_um`, and reference `width_px/height_px`, or supply both positive `camera.fx/fy` overrides in decoded-image pixels. The video template's physical placeholders deliberately reject unfinished derivation. Both platforms calculate the center from delivered resolution; remove legacy `camera.cx/cy`. See [camera geometry](parameters/README.md#lens-and-image-geometry).
 3. Supply the four compatible `.rknn` model paths: `tracker.yolo_engine`, `tracker.nano_template_backbone`, `tracker.nano_search_backbone`, and `tracker.nano_head`. Leave `tracker.nano_backbone` empty. The Backbone extracts image features; the Head compares template and search features. Set `tracker.yolo_target_class_id` to the model's exact zero-based target class.
 4. On the RK3576 board, source ROS and the package installation, then launch with your configuration and MJPEG file:
 

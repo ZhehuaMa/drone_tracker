@@ -46,22 +46,25 @@ RK3576 SHALL 要求 `tracker.yolo_engine`、`tracker.nano_template_backbone`、`
 
 ### Requirement: 视频内参与启动配置显式提供
 
-RK3576 SHALL 要求 `camera.fx/fy/cx/cy` 全部显式提供且为有限数值。它们是当前视频像素坐标中的焦距和主点，用于旋转补偿及位置预测。fx/fy SHALL 大于零。系统 SHALL 直接使用这组内参，不按相机输出尺寸再次缩放。Jetson SHALL 保留原内参推导方式。
+RK3576 ROS video input SHALL resolve camera geometry according to `camera-intrinsics`. Intrinsics are camera geometry values used to convert image pixels into directions for rotation compensation and prediction. Each valid explicit `camera.fx/fy` SHALL be used directly in decoded-image pixels without scaling by requested camera output or HDMI size. Each omitted focal axis SHALL be calculated from explicitly supplied physical inputs for the camera that recorded the video. Both focal values SHALL be finite and positive. The center SHALL always be `(decoded_width / 2.0, decoded_height / 2.0)`. Legacy ROS `camera.cx/cy` inputs SHALL be rejected with removal guidance. Jetson SHALL use the same focal and center resolution rules while retaining its explicit physical-camera configuration support.
 
-专用 `rk3576_video.launch.py` SHALL 接受 `params_file` 和显式 `video_source`。launch SHALL 只覆盖所指定视频路径，不隐式改变算法参数。RK3576 本阶段启动配置 SHALL 在节点生命周期内固定；运行期更改模型、输入、内参、算法、记录选项或时钟配置 SHALL 明确拒绝，不返回成功却继续使用旧值。
+`rk3576_video.launch.py` SHALL accept `params_file` and explicit `video_source`. Launch SHALL override only the specified video path without implicitly changing algorithm parameters. RK3576 startup configuration SHALL remain fixed for the node lifetime. Runtime changes to models, inputs, intrinsics, algorithms, recording options, or clock configuration SHALL fail explicitly instead of returning success while retaining old values.
 
 #### Scenario: 原尺寸内参
-- **WHEN** 视频为 640×480，配置 fx=800、fy=810、cx=320、cy=240
-- **THEN** 跟踪器使用这些像素值，不按 `mv_camera.output_width_px` 重算
+- **WHEN** decoded video is 640 by 480 and focal overrides are `fx=800`, `fy=810` with no center inputs
+- **THEN** tracking uses those unchanged focal values and calculated center `(320,240)` without using `mv_camera.output_width_px`
 
 #### Scenario: 漏填或非法值
-- **WHEN** 缺少 cy，或 fx 为零、非有限值
-- **THEN** 初始化报告具体参数错误
+- **WHEN** a focal override is zero or nonfinite, or an omitted focal axis lacks explicit physical recording-camera inputs
+- **THEN** initialization reports the specific invalid or missing parameter
 
 #### Scenario: 禁止运行期时钟切换
-- **WHEN** 节点初始化后请求 `use_sim_time=true`
-- **THEN** 参数更新失败并说明本入口仅支持固定实时系统时钟
+- **WHEN** an initialized node receives `use_sim_time=true`
+- **THEN** the update fails and explains that this entry point requires a fixed real-time system clock
 
+#### Scenario: Physical recording-camera configuration
+- **WHEN** a video decoded at 960 by 600 omits focal overrides and explicitly supplies a 4 mm recording lens, 3 micrometer pixels, and reference dimensions 1920 by 1200
+- **THEN** both focal values are approximately `666.6666666666666` and center is `(480,300)`
 ### Requirement: 时间与取最新帧保持一致
 
 节点 SHALL 保留帧源的原尺寸灰度像素与系统基准加 PTS 的帧时间。PTS 是视频中帧的显示时刻。节点 SHALL 使用单消费者取最新排队帧。消费落后时 SHALL 允许跳过积压帧，但 MUST NOT 改写保留帧的时间。正在运行的普通取帧超时 SHALL 继续等待或响应停止，不当作 EOF。

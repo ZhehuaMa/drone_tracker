@@ -1,0 +1,8 @@
+63M	/home/firefly/codex-intrinsics-20261210
+644 root root /usr/lib/librknnrt.so
+660 root video /dev/video0
+660 root video /dev/v4l-subdev2
+660 root video /dev/dri/card1
+660 root render /dev/dri/renderD129
+Firefly ROC-RK3576-PC-EXT Linux HDMI
+RKNPU driver: v0.9.8

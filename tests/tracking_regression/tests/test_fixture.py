@@ -9,6 +9,22 @@ import common
 from prepare_fixture import select_frames, extract_attitude, CdrImu
 
 
+class CalibrationIdentityTests(unittest.TestCase):
+    def test_round_trip_focals_and_provenance(self):
+        from prepare_fixture import freeze_algorithm
+        identity = '\n'.join(f'{name} path=/models/{name} sha256=' + 'a' * 64 for name in
+            ('tracker.yolo_engine', 'tracker.nano_template_backbone', 'tracker.nano_search_backbone', 'tracker.nano_head'))
+        identity += '\ntracker.yolo_interval=4\ntracker.lost_max_count=5\ntracker.frame_buffer_size=30'
+        identity += '\ncamera.fx=1.3333333333333333e+3\ncamera.fy=2E+3\ncamera.cx=960\ncamera.cy=600'
+        identity += '\nintrinsics.fx_source=calculated\nintrinsics.delivered_width_px=1920'
+        parameters = freeze_algorithm({'identity': identity})['parameters']
+        self.assertEqual(parameters['camera.fx'], 1333.3333333333333)
+        self.assertEqual(parameters['camera.fy'], 2000.0)
+        self.assertFalse(any(name.startswith('intrinsics.') for name in parameters))
+        with self.assertRaisesRegex(ValueError, 'finite numeric'):
+            freeze_algorithm({'identity': identity.replace('2E+3', '2e+999')})
+
+
 class FixtureTests(unittest.TestCase):
     def test_half_open_and_nonzero_first(self):
         rows = [{'pts_us': x, 'timestamp_us': 1_000_000_000 + x, 'sequence': n}

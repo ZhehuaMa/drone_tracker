@@ -1,0 +1,1245 @@
+Backend: amd64; target: ARM64; image: sha256:025d0aa88983b0646a1b7a4d25cbc13dc96a6206e0148475bbfd5fad15057421
+Install: /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/install/drone_tracker
+Logs: /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/log
+Starting >>> quadrotor_msgs
+Finished <<< quadrotor_msgs [0.31s]
+Starting >>> drone_tracker
+--- stderr: drone_tracker
+CMake Warning (dev) at /opt/toolchains/aarch64-humble.cmake:19:
+  Syntax Warning in cmake code at column 58
+
+  Argument not separated from preceding token by whitespace.
+Call Stack (most recent call first):
+  /work/ros2_ws/build/drone_tracker/CMakeFiles/3.22.1/CMakeSystem.cmake:6 (include)
+  CMakeLists.txt:21 (project)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+---
+[Processing: drone_tracker]
+Finished <<< drone_tracker [43.6s]
+
+Summary: 2 packages finished [44.1s]
+  1 package had stderr output: drone_tracker
+install/drone_tracker/lib/drone_tracker/drone_tracker_node: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (GNU/Linux), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, BuildID[sha1]=60b99816935da5d698f56d318fd0201196d1726b, for GNU/Linux 3.7.0, not stripped
+-- Found ament_cmake: 1.3.14 (/opt/ros/humble/share/ament_cmake/cmake)
+-- Found rclcpp: 16.0.21 (/opt/ros/humble/share/rclcpp/cmake)
+-- Found rosidl_generator_c: 3.1.9 (/opt/ros/humble/share/rosidl_generator_c/cmake)
+-- Found rosidl_adapter: 3.1.9 (/opt/ros/humble/share/rosidl_adapter/cmake)
+-- Found rosidl_generator_cpp: 3.1.9 (/opt/ros/humble/share/rosidl_generator_cpp/cmake)
+-- Using all available rosidl_typesupport_c: rosidl_typesupport_fastrtps_c;rosidl_typesupport_introspection_c
+-- Using all available rosidl_typesupport_cpp: rosidl_typesupport_fastrtps_cpp;rosidl_typesupport_introspection_cpp
+-- Found rmw_implementation_cmake: 6.1.4 (/opt/ros/humble/share/rmw_implementation_cmake/cmake)
+-- Found rmw_fastrtps_cpp: 6.2.10 (/opt/ros/humble/share/rmw_fastrtps_cpp/cmake)
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.2")  
+-- Using RMW implementation 'rmw_fastrtps_cpp' as default
+-- Found sensor_msgs: 4.9.2 (/opt/ros/humble/share/sensor_msgs/cmake)
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.2") found components: Crypto 
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /work/ros2_ws/build/native-resource-limit
+Consolidate compiler generated dependencies of target tracking_regression_native_resource_limit
+[100%] Built target tracking_regression_native_resource_limit
+Internal ctest changing into directory: /work/ros2_ws/build/native-resource-limit
+Test project /work/ros2_ws/build/native-resource-limit
+    Start 1: tracking_regression_native_resource_limit
+1/1 Test #1: tracking_regression_native_resource_limit ...   Passed    0.34 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.34 sec
+Internal ctest changing into directory: /work/ros2_ws/build/drone_tracker
+Test project /work/ros2_ws/build/drone_tracker
+      Start  1: camera_intrinsics_tests
+ 1/75 Test  #1: camera_intrinsics_tests ........................   Passed    0.02 sec
+      Start  2: sc233hgs_camera_tests
+ 2/75 Test  #2: sc233hgs_camera_tests ..........................   Passed    0.14 sec
+      Start  3: cpu_affinity_tests
+ 3/75 Test  #3: cpu_affinity_tests .............................   Passed    0.06 sec
+      Start  4: recording_release_capabilities
+ 4/75 Test  #4: recording_release_capabilities .................   Passed    0.20 sec
+      Start  5: deployment_cpu_policy_tests
+ 5/75 Test  #5: deployment_cpu_policy_tests ....................   Passed    1.14 sec
+      Start  6: deployment_package_tests
+ 6/75 Test  #6: deployment_package_tests .......................   Passed    0.18 sec
+      Start  7: deployment_diagnostics_tests
+ 7/75 Test  #7: deployment_diagnostics_tests ...................   Passed    5.67 sec
+      Start  8: deployment_install_policy_tests
+ 8/75 Test  #8: deployment_install_policy_tests ................   Passed    2.14 sec
+      Start  9: ros_transport_tests
+ 9/75 Test  #9: ros_transport_tests ............................   Passed   21.92 sec
+      Start 10: ros_transport_contention_tests
+10/75 Test #10: ros_transport_contention_tests .................   Passed    1.36 sec
+      Start 11: target_observation_tests
+11/75 Test #11: target_observation_tests .......................   Passed    0.02 sec
+      Start 12: ros_video_generate_fixtures
+12/75 Test #12: ros_video_generate_fixtures ....................   Passed    0.28 sec
+      Start 13: ros_video_tests
+13/75 Test #13: ros_video_tests ................................***Failed   21.20 sec
+[INFO] [1796913698.194834100] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913698.197831938] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913698.198788077] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[WARN] [1796913698.272464441] [drone_tracker_node]: Diagnostics unavailable; healthy tracking continues
+[INFO] [1796913698.433250502] [drone_tracker_node]: Round starting
+[INFO] [1796913698.457832074] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913698.484956349] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 7.50 ms
+[INFO] [1796913698.539017036] [drone_tracker_node]: Round starting
+[INFO] [1796913698.550846986] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913698.562497381] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 11.16 ms
+[WARN] [1796913700.639976241] [drone_tracker_node]: Diagnostics finalization incomplete after bounded wait
+[INFO] [1796913700.695397044] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913700.695491869] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913700.695540370] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[WARN] [1796913700.736803693] [drone_tracker_node]: Diagnostics unavailable; healthy tracking continues
+[INFO] [1796913700.892334332] [drone_tracker_node]: Round starting
+[INFO] [1796913700.904346052] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913700.927546684] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 0.80 ms
+[INFO] [1796913700.984611851] [drone_tracker_node]: Round starting
+[INFO] [1796913700.996276393] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913701.008507563] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 11.91 ms
+[WARN] [1796913703.075036736] [drone_tracker_node]: Diagnostics finalization incomplete after bounded wait
+[INFO] [1796913703.105736122] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.105925415] [drone_tracker_node]: Camera Intrinsics: fx=666.66666666666663 (calculated), fy=666.66666666666663 (calculated), cx=50, cy=40
+[INFO] [1796913703.105995593] [drone_tracker_node]: Camera FOV: horizontal=8.58 deg, vertical=6.87 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913703.137634138] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.137744355] [drone_tracker_node]: Camera Intrinsics: fx=912.34567890123446 (supplied), fy=666.66666666666663 (calculated), cx=50, cy=40
+[INFO] [1796913703.137805978] [drone_tracker_node]: Camera FOV: horizontal=6.27 deg, vertical=6.87 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913703.168086982] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.196450322] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.225510510] [drone_tracker_node]: Opening camera device: video0
+[INFO] [1796913703.293679840] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.293771147] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913703.293819242] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+[INFO] [1796913703.322596372] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.322688890] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913703.322739371] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+[INFO] [1796913703.350958095] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.351047618] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913703.351097489] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+[INFO] [1796913703.378778199] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.378864993] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913703.378911462] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+[INFO] [1796913703.406469760] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.406557086] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913703.406605315] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+[INFO] [1796913703.434407936] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.434497098] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913703.434546306] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO target class 1 outside 0..0
+HybridTracker initialization failed: Failed to start YoloV8Detector
+[INFO] [1796913703.464369444] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.492725710] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.743635331] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.770840119] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.806423466] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913703.806514950] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913703.806565086] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[WARN] [1796913703.964250843] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[WARN] [1796913703.972297531] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[ERROR] [1796913704.038521783] [drone_tracker_node]: Bag configuration unavailable: Conflicting bag names: body_imu and altitude; tracking continues
+[INFO] [1796913704.038763538] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913704.038817741] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913704.038866444] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913704.196171258] [drone_tracker_node]: Round starting
+[INFO] [1796913704.207752978] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 1.05 ms
+[INFO] [1796913704.219981313] [drone_tracker_node]: Round ended: stop requested
+[ERROR] [1796913704.303701941] [drone_tracker_node]: Bag configuration unavailable: bag.topics.gimbal.max_hz must be finite and between 0 and 1e9 Hz; tracking continues
+[INFO] [1796913704.303895683] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913704.303946802] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913704.303993803] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913704.459548827] [drone_tracker_node]: Round starting
+[INFO] [1796913704.471581446] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 1.46 ms
+[INFO] [1796913704.483469251] [drone_tracker_node]: Round ended: stop requested
+[ERROR] [1796913704.524099138] [drone_tracker_node]: Bag configuration unavailable: parameter 'bag.topics.gimbal.max_hz' has invalid type: Wrong parameter type, parameter {bag.topics.gimbal.max_hz} is of type {double}, setting it to {string} is not allowed.; tracking continues
+[INFO] [1796913704.524256569] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913704.524300047] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913704.524343685] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913704.680272929] [drone_tracker_node]: Round starting
+[INFO] [1796913704.691770059] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.96 ms
+[INFO] [1796913704.702793457] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913704.764702760] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913704.764794242] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913704.764843374] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913704.957240781] [drone_tracker_node]: Round starting
+[INFO] [1796913704.968611182] [drone_tracker_node]: Tracker state published round=0 value=0
+Tracker initialized at [42.19, 32.94, 15.62, 15.69] and caught up 1 frames
+[INFO] [1796913704.993421782] [drone_tracker_node]: Tracker state published round=0 value=1
+[INFO] [1796913705.009191928] [drone_tracker_node]: Tracker state published round=0 value=2
+Target lost (unconfirmed streak 2). Re-initializing detection.
+[INFO] [1796913705.037864751] [drone_tracker_node]: Tracker state published round=0 value=3
+Tracker initialized at [54.50, 45.50, 5.00, 5.00] and caught up 1 frames
+[INFO] [1796913705.049796388] [drone_tracker_node]: Tracker state published round=0 value=1
+[INFO] [1796913705.061257101] [drone_tracker_node]: Tracker state published round=0 value=2
+Target lost (unconfirmed streak 2). Re-initializing detection.
+[INFO] [1796913705.084096118] [drone_tracker_node]: Tracker state published round=0 value=3
+Tracker initialized at [58.50, 49.50, 5.00, 5.00] and caught up 1 frames
+[INFO] [1796913705.097922909] [drone_tracker_node]: Tracker state published round=0 value=1
+[INFO] [1796913705.109136632] [drone_tracker_node]: Tracker state published round=0 value=2
+Target lost (unconfirmed streak 2). Re-initializing detection.
+[INFO] [1796913705.133688504] [drone_tracker_node]: Tracker state published round=0 value=3
+Tracker initialized at [62.50, 53.50, 5.00, 5.00] and caught up 1 frames
+[INFO] [1796913705.147628571] [drone_tracker_node]: Tracker state published round=0 value=1
+[INFO] [1796913705.158794704] [drone_tracker_node]: Tracker state published round=0 value=2
+Target lost (unconfirmed streak 2). Re-initializing detection.
+[INFO] [1796913705.181346671] [drone_tracker_node]: Tracker state published round=0 value=3
+Average tracking time per frame: 1.92 ms
+[INFO] [1796913705.192216487] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913705.339209510] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913705.339313185] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913705.339364367] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913705.496811126] [drone_tracker_node]: Round starting
+[INFO] [1796913705.508970099] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913705.600570270] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 0.51 ms
+[INFO] [1796913705.711177702] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913705.711271616] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913705.711323408] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913705.912861750] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913705.912958565] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913705.913008642] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913706.116404816] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913706.116503876] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913706.116554038] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[WARN] [1796913706.157753757] [drone_tracker_node]: Diagnostics unavailable; healthy tracking continues
+[WARN] [1796913708.323447596] [drone_tracker_node]: Diagnostics finalization incomplete after bounded wait
+[INFO] [1796913708.358350379] [drone_tracker_node]: Opening camera device: video0
+[INFO] [1796913708.358450733] [drone_tracker_node]: Camera Intrinsics: fx=1333.3333333333333 (calculated), fy=1333.3333333333333 (calculated), cx=960, cy=600
+[INFO] [1796913708.358508554] [drone_tracker_node]: Camera FOV: horizontal=71.51 deg, vertical=48.46 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913708.360775111] [drone_tracker_node]: Node OFF total_us=29
+[INFO] [1796913708.391153059] [drone_tracker_node]: Opening camera device: video0
+[INFO] [1796913708.391247332] [drone_tracker_node]: Camera Intrinsics: fx=1333.3333333333333 (calculated), fy=1333.3333333333333 (calculated), cx=960, cy=600
+[INFO] [1796913708.391302781] [drone_tracker_node]: Camera FOV: horizontal=71.51 deg, vertical=48.46 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[WARN] [1796913708.432060777] [drone_tracker_node]: Diagnostics unavailable; healthy tracking continues
+[INFO] [1796913708.432228735] [drone_tracker_node]: Node OFF total_us=5
+[WARN] [1796913710.433436951] [drone_tracker_node]: Diagnostics finalization incomplete after bounded wait
+[INFO] [1796913710.485458571] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913710.582779794] [drone_tracker_node]: Opening camera device: video0
+[INFO] [1796913710.582929186] [drone_tracker_node]: Camera Intrinsics: fx=1333.3333333333333 (calculated), fy=1333.3333333333333 (calculated), cx=50, cy=40
+[INFO] [1796913710.582980728] [drone_tracker_node]: Camera FOV: horizontal=4.30 deg, vertical=3.44 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913710.586595322] [drone_tracker_node]: Node OFF total_us=7
+[INFO] [1796913710.657579212] [rosbag2_storage]: Opened database '/tmp/bag-pair-294850114393084/0/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913710.710422569] [rosbag2_storage]: Opened database '/tmp/bag-pair-294850114393084/1/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913710.721202259] [rosbag2_storage]: Opened database '/tmp/bag-pair-294850114393084/2/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913710.730292184] [rosbag2_storage]: Opened database '/tmp/bag-pair-294850114393084/3/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913710.788786761] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913710.788894395] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913710.788944061] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913710.886430667] [drone_tracker_node]: OSD submitted=0 replaced=0 displayed=0 commits=2 rejected=0
+[INFO] [1796913710.944326712] [drone_tracker_node]: Round starting
+[INFO] [1796913710.944657984] [drone_tracker_node]: OSD control event=begin_round round=1 status=WaitingFirst
+[INFO] [1796913710.946182887] [drone_tracker_node]: OSD display round=1 sequence=0 status=WaitingFirst hud="TRK SCANNING" target_label="" boxes=0 has_video=0 new_video=0 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294850466664 control_version=1 control_to_display_us=294850466723
+[INFO] [1796913710.956773316] [drone_tracker_node]: Tracker state published round=1 value=0
+[INFO] [1796913710.958090229] [drone_tracker_node]: OSD display round=1 sequence=1 status=Live hud="TRK SCANNING" target_label="" boxes=0 has_video=1 new_video=1 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294850478946 control_version=2 control_to_display_us=294850478948
+[INFO] [1796913711.007039996] [drone_tracker_node]: OSD control event=end_round round=1 status=Stopped
+[INFO] [1796913711.007076810] [drone_tracker_node]: OSD display round=1 sequence=5 status=Stopped hud="TRK SCANNING" target_label="" boxes=0 has_video=1 new_video=0 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294850527932 control_version=3 control_to_display_us=294850527934
+Average tracking time per frame: 0.44 ms
+[INFO] [1796913711.012550336] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913711.078377983] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913711.078498985] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913711.078549671] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913711.175623601] [drone_tracker_node]: OSD submitted=0 replaced=0 displayed=0 commits=2 rejected=0
+[INFO] [1796913711.235312643] [drone_tracker_node]: Round starting
+[INFO] [1796913711.235414217] [drone_tracker_node]: OSD control event=begin_round round=1 status=WaitingFirst
+[INFO] [1796913711.235634430] [drone_tracker_node]: OSD display round=1 sequence=0 status=WaitingFirst hud="TRK SCANNING" target_label="" boxes=0 has_video=0 new_video=0 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294850756461 control_version=2 control_to_display_us=294850756467
+[INFO] [1796913711.246642299] [drone_tracker_node]: Tracker state published round=1 value=0
+[INFO] [1796913711.246721641] [drone_tracker_node]: OSD display round=1 sequence=1 status=Live hud="TRK SCANNING" target_label="" boxes=0 has_video=1 new_video=1 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294850767577 control_version=2 control_to_display_us=294850767579
+[INFO] [1796913711.298076082] [drone_tracker_node]: OSD control event=end_round round=1 status=Stopped
+[INFO] [1796913711.298199412] [drone_tracker_node]: OSD display round=1 sequence=5 status=Stopped hud="TRK SCANNING" target_label="" boxes=0 has_video=1 new_video=0 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294850819055 control_version=4 control_to_display_us=294850819057
+Average tracking time per frame: 0.46 ms
+[INFO] [1796913711.303419064] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913711.353189574] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913711.353291064] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913711.353341986] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913711.510490236] [drone_tracker_node]: Round starting
+[INFO] [1796913711.522426682] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.03 ms
+[INFO] [1796913711.579315837] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913711.744548090] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913711.744648052] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913711.744699135] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913711.899607596] [drone_tracker_node]: Round starting
+[INFO] [1796913711.911088192] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.43 ms
+[INFO] [1796913711.967497946] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913712.145010326] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913712.145117744] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913712.145173317] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913712.243461817] [drone_tracker_node]: OSD timing round=0 window_id=1 window_us=106669 submitted=0 replaced=0 displayed=0 stream=0 preview_submitted=0 tracking_submitted=0 preview_displayed=0 tracking_displayed=0 rejected=0 commits=2 unit=us quantiles=approx_pow2
+  new_video result=success count=0 first_frames=0 samples=none
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=2 first_frames=0 scale_convert{count=0} layout{count=0} commit{count=0} flip_wait{count=0} render_total{count=2,mean=58.5,max=88,p95_approx=128,p99_approx=128,buckets=0:0:0:0:0:1:0:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} pending_wait{count=0} submit_to_display{count=0} new_frame_interval{count=0} other{count=2,mean=58.5,max=88,p95_approx=128,p99_approx=128,buckets=0:0:0:0:0:1:0:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} source_prepare{count=0} overlay_upload{count=0}
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+[INFO] [1796913712.243805862] [drone_tracker_node]: OSD submitted=0 replaced=0 displayed=0 commits=2 rejected=0
+[INFO] [1796913712.300860097] [drone_tracker_node]: Round starting
+[INFO] [1796913712.300986232] [drone_tracker_node]: OSD timing round=0 window_id=2 window_us=58272 submitted=0 replaced=0 displayed=0 stream=0 preview_submitted=0 tracking_submitted=0 preview_displayed=0 tracking_displayed=0 rejected=0 commits=0 unit=us quantiles=approx_pow2
+  new_video result=success count=0 first_frames=0 samples=none
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=0 first_frames=0 samples=none
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+[INFO] [1796913712.301036477] [drone_tracker_node]: OSD control event=begin_round round=1 status=WaitingFirst
+[INFO] [1796913712.301351800] [drone_tracker_node]: OSD display round=1 sequence=0 status=WaitingFirst hud="TRK SCANNING" target_label="" boxes=0 has_video=0 new_video=0 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294851822181 control_version=2 control_to_display_us=294851822186
+[INFO] [1796913712.312664170] [drone_tracker_node]: Tracker state published round=1 value=0
+[INFO] [1796913712.312694443] [drone_tracker_node]: OSD display round=1 sequence=1 status=Live hud="TRK SCANNING" target_label="" boxes=0 has_video=1 new_video=1 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294851833552 control_version=2 control_to_display_us=294851833553
+[INFO] [1796913712.362914374] [drone_tracker_node]: OSD control event=end_round round=1 status=Stopped
+[INFO] [1796913712.363098606] [drone_tracker_node]: OSD display round=1 sequence=5 status=Stopped hud="TRK SCANNING" target_label="" boxes=0 has_video=1 new_video=0 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294851883949 control_version=3 control_to_display_us=294851883952
+[INFO] [1796913712.363270752] [drone_tracker_node]: OSD timing round=1 window_id=3 window_us=62027 submitted=5 replaced=0 displayed=5 stream=0 preview_submitted=0 tracking_submitted=5 preview_displayed=0 tracking_displayed=5 rejected=0 commits=6 unit=us quantiles=approx_pow2
+  new_video result=success count=5 first_frames=1 scale_convert{count=0} layout{count=0} commit{count=0} flip_wait{count=0} render_total{count=5,mean=86,max=141,p95_approx=256,p99_approx=256,buckets=0:0:0:0:0:0:1:3:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} pending_wait{count=5,mean=127.4,max=204,p95_approx=256,p99_approx=256,buckets=0:0:0:0:1:0:0:1:3:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} submit_to_display{count=5,mean=214,max=346,p95_approx=512,p99_approx=512,buckets=0:0:0:0:0:0:0:1:3:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} new_frame_interval{count=4,mean=11451,max=11713,p95_approx=16384,p99_approx=16384,buckets=0:0:0:0:0:0:0:0:0:0:0:0:0:0:4:0:0:0:0:0:0:0:0:0:0:0:0:0} other{count=5,mean=86,max=141,p95_approx=256,p99_approx=256,buckets=0:0:0:0:0:0:1:3:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} source_prepare{count=0} overlay_upload{count=0}
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=1 first_frames=0 scale_convert{count=0} layout{count=0} commit{count=0} flip_wait{count=0} render_total{count=1,mean=25,max=25,p95_approx=32,p99_approx=32,buckets=0:0:0:0:0:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} pending_wait{count=0} submit_to_display{count=0} new_frame_interval{count=0} other{count=1,mean=25,max=25,p95_approx=32,p99_approx=32,buckets=0:0:0:0:0:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} source_prepare{count=0} overlay_upload{count=0}
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+Average tracking time per frame: 0.04 ms
+[INFO] [1796913712.369692133] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913712.497029577] [drone_tracker_node]: OSD timing round=1 window_id=4 window_us=133905 submitted=0 replaced=0 displayed=0 stream=0 preview_submitted=0 tracking_submitted=0 preview_displayed=0 tracking_displayed=0 rejected=0 commits=4 unit=us quantiles=approx_pow2
+  new_video result=success count=0 first_frames=0 samples=none
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=4 first_frames=0 scale_convert{count=0} layout{count=0} commit{count=0} flip_wait{count=0} render_total{count=4,mean=13.75,max=20,p95_approx=32,p99_approx=32,buckets=0:0:0:1:2:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} pending_wait{count=0} submit_to_display{count=0} new_frame_interval{count=0} other{count=4,mean=13.75,max=20,p95_approx=32,p99_approx=32,buckets=0:0:0:1:2:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} source_prepare{count=0} overlay_upload{count=0}
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+[INFO] [1796913712.502686945] [drone_tracker_node]: OSD timing round=1 window_id=5 window_us=5771 submitted=0 replaced=0 displayed=0 stream=0 preview_submitted=0 tracking_submitted=0 preview_displayed=0 tracking_displayed=0 rejected=0 commits=0 unit=us quantiles=approx_pow2
+  new_video result=success count=0 first_frames=0 samples=none
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=0 first_frames=0 samples=none
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+[INFO] [1796913712.547094461] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913712.547200940] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913712.547249966] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913712.644142249] [drone_tracker_node]: OSD timing round=0 window_id=1 window_us=105675 submitted=0 replaced=0 displayed=0 stream=0 preview_submitted=0 tracking_submitted=0 preview_displayed=0 tracking_displayed=0 rejected=0 commits=2 unit=us quantiles=approx_pow2
+  new_video result=success count=0 first_frames=0 samples=none
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=2 first_frames=0 scale_convert{count=0} layout{count=0} commit{count=0} flip_wait{count=0} render_total{count=2,mean=31.5,max=32,p95_approx=32,p99_approx=32,buckets=0:0:0:0:0:2:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} pending_wait{count=0} submit_to_display{count=0} new_frame_interval{count=0} other{count=2,mean=31.5,max=32,p95_approx=32,p99_approx=32,buckets=0:0:0:0:0:2:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} source_prepare{count=0} overlay_upload{count=0}
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+[INFO] [1796913712.644264400] [drone_tracker_node]: OSD submitted=0 replaced=0 displayed=0 commits=2 rejected=0
+[INFO] [1796913712.704064238] [drone_tracker_node]: Round starting
+[INFO] [1796913712.704195596] [drone_tracker_node]: OSD timing round=0 window_id=2 window_us=60126 submitted=0 replaced=0 displayed=0 stream=0 preview_submitted=0 tracking_submitted=0 preview_displayed=0 tracking_displayed=0 rejected=0 commits=0 unit=us quantiles=approx_pow2
+  new_video result=success count=0 first_frames=0 samples=none
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=0 first_frames=0 samples=none
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+[INFO] [1796913712.704246433] [drone_tracker_node]: OSD control event=begin_round round=1 status=WaitingFirst
+[INFO] [1796913712.704521149] [drone_tracker_node]: OSD display round=1 sequence=0 status=WaitingFirst hud="TRK SCANNING" target_label="" boxes=0 has_video=0 new_video=0 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294852225357 control_version=2 control_to_display_us=294852225361
+[INFO] [1796913712.715594227] [drone_tracker_node]: OSD display round=1 sequence=1 status=Live hud="TRK SCANNING" target_label="" boxes=0 has_video=1 new_video=1 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294852236452 control_version=2 control_to_display_us=294852236453
+[INFO] [1796913712.715645530] [drone_tracker_node]: Tracker state published round=1 value=0
+[INFO] [1796913712.767234330] [drone_tracker_node]: OSD control event=end_round round=1 status=Stopped
+[INFO] [1796913712.767419310] [drone_tracker_node]: OSD display round=1 sequence=5 status=Stopped hud="TRK SCANNING" target_label="" boxes=0 has_video=1 new_video=0 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294852288276 control_version=3 control_to_display_us=294852288278
+[INFO] [1796913712.767452319] [drone_tracker_node]: OSD timing round=1 window_id=3 window_us=63164 submitted=5 replaced=0 displayed=5 stream=0 preview_submitted=0 tracking_submitted=5 preview_displayed=0 tracking_displayed=5 rejected=0 commits=6 unit=us quantiles=approx_pow2
+  new_video result=success count=5 first_frames=1 scale_convert{count=0} layout{count=0} commit{count=0} flip_wait{count=0} render_total{count=5,mean=74.6,max=121,p95_approx=128,p99_approx=128,buckets=0:0:0:0:0:0:1:4:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} pending_wait{count=5,mean=116,max=135,p95_approx=256,p99_approx=256,buckets=0:0:0:0:0:0:0:3:2:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} submit_to_display{count=5,mean=191.2,max=256,p95_approx=256,p99_approx=256,buckets=0:0:0:0:0:0:0:0:5:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} new_frame_interval{count=4,mean=11558.5,max=12220,p95_approx=16384,p99_approx=16384,buckets=0:0:0:0:0:0:0:0:0:0:0:0:0:0:4:0:0:0:0:0:0:0:0:0:0:0:0:0} other{count=5,mean=74.6,max=121,p95_approx=128,p99_approx=128,buckets=0:0:0:0:0:0:1:4:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} source_prepare{count=0} overlay_upload{count=0}
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=1 first_frames=0 scale_convert{count=0} layout{count=0} commit{count=0} flip_wait{count=0} render_total{count=1,mean=26,max=26,p95_approx=32,p99_approx=32,buckets=0:0:0:0:0:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} pending_wait{count=0} submit_to_display{count=0} new_frame_interval{count=0} other{count=1,mean=26,max=26,p95_approx=32,p99_approx=32,buckets=0:0:0:0:0:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} source_prepare{count=0} overlay_upload{count=0}
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+Average tracking time per frame: 0.49 ms
+[INFO] [1796913712.772953131] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913712.900782752] [drone_tracker_node]: OSD timing round=1 window_id=4 window_us=133302 submitted=0 replaced=0 displayed=0 stream=0 preview_submitted=0 tracking_submitted=0 preview_displayed=0 tracking_displayed=0 rejected=0 commits=4 unit=us quantiles=approx_pow2
+  new_video result=success count=0 first_frames=0 samples=none
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=4 first_frames=0 scale_convert{count=0} layout{count=0} commit{count=0} flip_wait{count=0} render_total{count=4,mean=13.25,max=19,p95_approx=32,p99_approx=32,buckets=0:0:0:1:2:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} pending_wait{count=0} submit_to_display{count=0} new_frame_interval{count=0} other{count=4,mean=13.25,max=19,p95_approx=32,p99_approx=32,buckets=0:0:0:1:2:1:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0} source_prepare{count=0} overlay_upload{count=0}
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+[INFO] [1796913712.906466974] [drone_tracker_node]: OSD timing round=1 window_id=5 window_us=5805 submitted=0 replaced=0 displayed=0 stream=0 preview_submitted=0 tracking_submitted=0 preview_displayed=0 tracking_displayed=0 rejected=0 commits=0 unit=us quantiles=approx_pow2
+  new_video result=success count=0 first_frames=0 samples=none
+  new_video result=rejected count=0 first_frames=0 samples=none
+  new_video result=failure count=0 first_frames=0 samples=none
+  repeat result=success count=0 first_frames=0 samples=none
+  repeat result=rejected count=0 first_frames=0 samples=none
+  repeat result=failure count=0 first_frames=0 samples=none
+[INFO] [1796913712.951189764] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913712.951290494] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913712.951340677] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913713.050848556] [drone_tracker_node]: OSD submitted=0 replaced=0 displayed=0 commits=2 rejected=0
+[INFO] [1796913713.106591778] [drone_tracker_node]: Round starting
+[INFO] [1796913713.106693899] [drone_tracker_node]: OSD control event=begin_round round=1 status=WaitingFirst
+[INFO] [1796913713.106949218] [drone_tracker_node]: OSD display round=1 sequence=0 status=WaitingFirst hud="TRK SCANNING" target_label="" boxes=0 has_video=0 new_video=0 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294852627777 control_version=2 control_to_display_us=294852627784
+[INFO] [1796913713.118087498] [drone_tracker_node]: OSD display round=1 sequence=1 status=Live hud="TRK SCANNING" target_label="" boxes=0 has_video=1 new_video=1 mission=0 stream=0 source_sequence=0 kind=tracking overlay_revision=0 attempt=0 monotonic_us=294852638944 control_version=2 control_to_display_us=294852638945
+[INFO] [1796913713.118107342] [drone_tracker_node]: Tracker state published round=1 value=0
+Average tracking time per frame: 0.39 ms
+[INFO] [1796913713.231893644] [drone_tracker_node]: Round ended: stop requested
+[WARN] [1796913713.232426117] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[INFO] [1796913713.303185008] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913713.303287145] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913713.303338041] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913713.460270000] [drone_tracker_node]: Tracker trigger received frame_id="ON" round=0
+[INFO] [1796913713.460429366] [drone_tracker_node]: Round starting
+[INFO] [1796913713.471817690] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913713.481625994] [drone_tracker_node]: Tracker trigger received frame_id="ON" round=0
+Tracker initialized at [42.19, 32.94, 15.62, 15.69] and caught up 1 frames
+[INFO] [1796913713.529834188] [drone_tracker_node]: Tracker state published round=0 value=1
+[INFO] [1796913713.540794483] [drone_tracker_node]: Tracker state published round=0 value=2
+test: injected lost target [] expected= actual=
+test: injected lost target [] expected= actual=
+test: injected lost target [] expected= actual=
+Target lost (unconfirmed streak 2). Re-initializing detection.
+[INFO] [1796913713.563030521] [drone_tracker_node]: Tracker state published round=0 value=3
+[INFO] [1796913713.574302968] [drone_tracker_node]: Tracker state published round=0 value=0
+Tracker initialized at [54.50, 45.50, 5.00, 5.00] and caught up 1 frames
+[INFO] [1796913713.585723115] [drone_tracker_node]: Tracker state published round=0 value=1
+[INFO] [1796913713.596948147] [drone_tracker_node]: Tracker state published round=0 value=2
+Average tracking time per frame: 0.63 ms
+[INFO] [1796913713.607858509] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913713.658783276] [drone_tracker_node]: Round starting
+[INFO] [1796913713.669895499] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913713.680834022] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 0.63 ms
+[INFO] [1796913713.718834305] [drone_tracker_node]: Round starting
+[INFO] [1796913713.730093704] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913713.741242921] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 0.45 ms
+[INFO] [1796913713.779608573] [drone_tracker_node]: Tracker trigger received frame_id="OFF" round=0
+[INFO] [1796913713.800456288] [drone_tracker_node]: Tracker trigger received frame_id="OFF" round=0
+[INFO] [1796913713.867925887] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913713.868026301] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913713.868076136] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913714.024204020] [drone_tracker_node]: Round starting
+[INFO] [1796913714.035648074] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.05 ms
+[INFO] [1796913714.046933121] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913714.103225067] [drone_tracker_node]: Round starting
+[INFO] [1796913714.114366568] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913714.125702579] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 10.32 ms
+[INFO] [1796913714.162178177] [drone_tracker_node]: Round starting
+[ERROR] [1796913714.163556443] [drone_tracker_node]: Round failed: Input start failed [controlled]: test source
+[INFO] [1796913714.169907426] [drone_tracker_node]: Round starting
+[ERROR] [1796913714.181439037] [drone_tracker_node]: Round failed: Input failed [controlled] frame=0: test source
+[INFO] [1796913714.184354550] [drone_tracker_node]: Round starting
+[INFO] [1796913714.195487465] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913714.206761361] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 0.05 ms
+[INFO] [1796913714.212083495] [drone_tracker_node]: Round starting
+[INFO] [1796913714.223386968] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.05 ms
+[INFO] [1796913714.316223368] [drone_tracker_node]: Round ended: stop requested
+[WARN] [1796913714.316854110] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[WARN] [1796913714.324753910] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[INFO] [1796913714.344525890] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913714.344606666] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913714.344652307] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913714.500006247] [drone_tracker_node]: Round starting
+[ERROR] [1796913714.500463848] [drone_tracker_node]: Round start failed: injected worker creation failure
+[INFO] [1796913714.500544241] [drone_tracker_node]: Round starting
+Average tracking time per frame: 0.00 ms
+[INFO] [1796913714.511833374] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913714.649504044] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913714.649618358] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913714.649666425] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913715.010655411] [drone_tracker_node]: Round starting
+[INFO] [1796913715.023260467] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913714613012868_1698653942_1/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913715.025658107] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.44 ms
+[INFO] [1796913715.322218921] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913715.322257063] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322549467] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322594990] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322632545] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322667499] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322700792] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=135 accepted=28 written=28 dropped=0
+[INFO] [1796913715.322734073] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322767094] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322799600] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322832229] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322864990] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322897935] [drone_tracker_node]: Bag topic=/fpv/odom attempted=135 accepted=14 written=14 dropped=0
+[INFO] [1796913715.322931244] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322964213] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.322996740] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323029101] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323061512] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323093989] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=27 accepted=27 written=27 dropped=0
+[INFO] [1796913715.323126461] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=27 accepted=27 written=27 dropped=0
+[INFO] [1796913715.323163085] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323196647] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=26 accepted=1 written=1 dropped=0
+[INFO] [1796913715.323229506] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913715.323261637] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323293588] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323325830] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323358510] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323393664] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323437815] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=135 accepted=28 written=28 dropped=0
+[INFO] [1796913715.323472422] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323505636] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.323538321] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913715.323608185] [drone_tracker_node]: Bag phase=complete accepted=127 written=127 dropped=0 peak_bytes=24417 reason=
+[INFO] [1796913715.357620359] [drone_tracker_node]: Round starting
+[INFO] [1796913715.368331978] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913714613012868_1698653942_2/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913715.370794630] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913715.539498062] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 0.40 ms
+[INFO] [1796913715.543310154] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543407898] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543436732] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543461115] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543483844] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543505024] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=83 accepted=17 written=17 dropped=0
+[INFO] [1796913715.543526186] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543547288] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543567758] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543587821] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543608225] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543628619] [drone_tracker_node]: Bag topic=/fpv/odom attempted=83 accepted=9 written=9 dropped=0
+[INFO] [1796913715.543649380] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543670289] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543690690] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543711085] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543731231] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543751902] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=15 accepted=15 written=15 dropped=0
+[INFO] [1796913715.543772809] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=15 accepted=15 written=15 dropped=0
+[INFO] [1796913715.543793180] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543812913] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=15 accepted=1 written=1 dropped=0
+[INFO] [1796913715.543832924] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913715.543852624] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543872790] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543899455] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543936083] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543957507] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.543977763] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=83 accepted=17 written=17 dropped=0
+[INFO] [1796913715.543998843] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.544019859] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.544040519] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.544062208] [drone_tracker_node]: Bag phase=complete accepted=75 written=75 dropped=0 peak_bytes=24848 reason=
+[INFO] [1796913715.714444851] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913714613012868_1698653942_1/data_0.db3' for READ_ONLY.
+[INFO] [1796913715.729203622] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913714613012868_1698653942_2/data_0.db3' for READ_ONLY.
+[INFO] [1796913715.731973906] [drone_tracker_node]: Round starting
+[INFO] [1796913715.739370218] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913714613012868_1698653942_3/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913715.744437272] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913715.787810007] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.787903258] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.787932189] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.787956277] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.787979098] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788000622] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788021390] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788042210] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788063337] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788083635] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788104252] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788125758] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788149193] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788169966] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788190802] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788210939] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788231401] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788251849] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=5 accepted=5 written=5 dropped=0
+[INFO] [1796913715.788272404] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=5 accepted=5 written=5 dropped=0
+[INFO] [1796913715.788292788] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788320169] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=4 accepted=1 written=1 dropped=0
+[INFO] [1796913715.788340848] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913715.788361059] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788381427] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788401544] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788421635] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788445771] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788477565] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788498301] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788518489] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788538659] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.788560499] [drone_tracker_node]: Bag phase=complete accepted=12 written=12 dropped=0 peak_bytes=24417 reason=
+Average tracking time per frame: 0.53 ms
+[INFO] [1796913715.789841972] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913715.790215228] [drone_tracker_node]: Round starting
+[INFO] [1796913715.802404973] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913715.803053109] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913714613012868_1698653942_4/data/data_0.db3' for READ_WRITE.
+Average tracking time per frame: 0.58 ms
+[INFO] [1796913715.847248208] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913715.847452295] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847559347] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847602419] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847639763] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847675338] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847709902] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847744396] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847778372] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847812180] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847846698] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847880255] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847913668] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847963394] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.847997218] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848031644] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848065087] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848097850] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848142873] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=5 accepted=5 written=5 dropped=0
+[INFO] [1796913715.848178642] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=5 accepted=5 written=5 dropped=0
+[INFO] [1796913715.848211585] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848244694] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=4 accepted=1 written=1 dropped=0
+[INFO] [1796913715.848277959] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913715.848310526] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848343296] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848375821] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848408699] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848441588] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848474671] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848508209] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848541621] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848574782] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913715.848609779] [drone_tracker_node]: Bag phase=complete accepted=12 written=12 dropped=0 peak_bytes=24417 reason=
+[WARN] [1796913715.849460695] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[WARN] [1796913715.857833555] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[INFO] [1796913715.929385576] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913715.929482658] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913715.929527465] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913716.087048725] [drone_tracker_node]: Round starting
+[INFO] [1796913716.091196109] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091437282] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091566230] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091669709] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091718525] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091745648] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091769105] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091792695] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091815366] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091855726] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091877960] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091900107] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091922395] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091945036] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091968028] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.091990472] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092013170] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092036950] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092058792] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092077886] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092097878] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092118414] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092141665] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092162555] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092199615] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092221730] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092242748] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092263749] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092283737] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092304091] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092324464] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.092345213] [drone_tracker_node]: Bag phase=failed accepted=0 written=0 dropped=0 peak_bytes=0 reason=injected bag failure
+[ERROR] [1796913716.092416196] [drone_tracker_node]: Bag failed: injected bag failure; tracking continues
+[INFO] [1796913716.101126558] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.62 ms
+[ERROR] [1796913716.192941963] [drone_tracker_node]: Round ended: recording failure
+[INFO] [1796913716.193406926] [drone_tracker_node]: Round starting
+[INFO] [1796913716.204133527] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913715915509941_3745674555_2/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913716.205577252] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913716.299800612] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.299909395] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.299939657] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.299963994] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.299986626] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300008413] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300029776] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300051604] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300073512] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300094991] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300116511] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300456996] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300501974] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300525880] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300562832] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300585079] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300606636] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300631607] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=10 accepted=10 written=10 dropped=0
+[INFO] [1796913716.300653116] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=10 accepted=10 written=10 dropped=0
+[INFO] [1796913716.300677984] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300699499] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=9 accepted=1 written=1 dropped=0
+[INFO] [1796913716.300719916] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913716.300741297] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300762120] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300782947] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300804380] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300825156] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300845609] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300866217] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300886704] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300907318] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.300940433] [drone_tracker_node]: Bag phase=complete accepted=22 written=22 dropped=0 peak_bytes=24417 reason=
+Average tracking time per frame: 0.41 ms
+[INFO] [1796913716.307181371] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913716.433649804] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913716.433764349] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913716.433811329] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913716.590550776] [drone_tracker_node]: Round starting
+[INFO] [1796913716.601364811] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913716420657552_2880968179_1/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913716.603300888] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913716.605703661] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605780044] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605809015] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605832388] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605854682] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605877009] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605898573] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605919363] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605940781] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605961282] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.605982185] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606003538] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606024485] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606044740] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606065432] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606086283] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606106519] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606127401] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=1 accepted=1 written=0 dropped=0
+[INFO] [1796913716.606151172] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=1 accepted=1 written=0 dropped=0
+[INFO] [1796913716.606172360] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606193765] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606214812] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=0 dropped=0
+[INFO] [1796913716.606235398] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606255722] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606276321] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606297127] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606325198] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606346711] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606367867] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606388397] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606409066] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.606431128] [drone_tracker_node]: Bag phase=failed accepted=3 written=0 dropped=0 peak_bytes=273 reason=injected bag failure
+[ERROR] [1796913716.606454692] [drone_tracker_node]: Bag failed: injected bag failure; tracking continues
+Average tracking time per frame: 0.48 ms
+[ERROR] [1796913716.697602910] [drone_tracker_node]: Round ended: recording failure
+[INFO] [1796913716.697935036] [drone_tracker_node]: Round starting
+[INFO] [1796913716.709008871] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913716420657552_2880968179_2/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913716.710645740] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.57 ms
+[INFO] [1796913716.802387344] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913716.802762147] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.802847342] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.802876936] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.802901627] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.802923912] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.802945086] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.802965716] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.802985574] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803005872] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803026531] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803046940] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803067490] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803088403] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803109519] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803130364] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803154865] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803175167] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803195717] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=9 accepted=9 written=9 dropped=0
+[INFO] [1796913716.803216215] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=9 accepted=9 written=9 dropped=0
+[INFO] [1796913716.803236266] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803256517] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=8 accepted=1 written=1 dropped=0
+[INFO] [1796913716.803276541] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913716.803297112] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803317689] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803337916] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803357917] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803377504] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803397336] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803417298] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803437995] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803464373] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913716.803486633] [drone_tracker_node]: Bag phase=complete accepted=20 written=20 dropped=0 peak_bytes=24145 reason=
+[INFO] [1796913716.929261633] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913716.929368202] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913716.929413185] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913717.086894931] [drone_tracker_node]: Round starting
+[INFO] [1796913717.097036169] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913716916453807_3814321178_1/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913717.099898428] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.49 ms
+[INFO] [1796913717.191467717] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913717.192893372] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.192986398] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193015543] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193040286] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193063254] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193084927] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193105184] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193125903] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193150623] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193170371] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193190713] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193211102] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193231522] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193252157] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193272714] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193293093] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193313318] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193333907] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=9 accepted=9 written=9 dropped=0
+[INFO] [1796913717.193354256] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=9 accepted=9 written=9 dropped=0
+[INFO] [1796913717.193374993] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193395008] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=8 accepted=1 written=1 dropped=0
+[INFO] [1796913717.193414547] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913717.193435114] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193455244] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193475932] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193496459] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193522726] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193543926] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193564414] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193584573] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193603588] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.193624228] [drone_tracker_node]: Bag phase=failed accepted=20 written=20 dropped=0 peak_bytes=24417 reason=injected bag failure
+[ERROR] [1796913717.193646750] [drone_tracker_node]: Bag failed: injected bag failure; tracking continues
+[ERROR] [1796913717.193933868] [drone_tracker_node]: Round ended: recording failure
+[INFO] [1796913717.194076759] [drone_tracker_node]: Round starting
+[INFO] [1796913717.203103577] [rosbag2_storage]: Opened database '/tmp/ros-video-bags-294854063558784/drone_rosbag_1796913716916453807_3814321178_2/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913717.206190034] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 0.61 ms
+[INFO] [1796913717.297237436] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913717.300460715] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300549926] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300579711] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300603299] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300625562] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300650033] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300671970] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300693087] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300714130] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300735352] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300756082] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300776996] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300798021] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300818883] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300840278] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300860522] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300881511] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300902129] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=9 accepted=9 written=9 dropped=0
+[INFO] [1796913717.300923174] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=9 accepted=9 written=9 dropped=0
+[INFO] [1796913717.300944407] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.300965081] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=8 accepted=1 written=1 dropped=0
+[INFO] [1796913717.300985991] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913717.301006299] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.301026745] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.301047537] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.301068379] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.301088478] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.301109206] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.301130131] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.301153185] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.301182216] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.301204629] [drone_tracker_node]: Bag phase=complete accepted=20 written=20 dropped=0 peak_bytes=24145 reason=
+[INFO] [1796913717.458083806] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913717.458203278] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913717.458251544] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913717.614891482] [drone_tracker_node]: Round starting
+[INFO] [1796913717.630068869] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/closing/drone_rosbag_1796913717445095280_3731307504_1/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913717.630549310] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913717.654319921] [drone_tracker_node]: Input ended: EOF
+Average tracking time per frame: 0.56 ms
+[INFO] [1796913717.661095197] [drone_tracker_node]: Tracker trigger received frame_id="ON" round=0
+[INFO] [1796913717.687412160] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687510741] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687542077] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687567993] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687592504] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687615782] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687638571] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687661314] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687683295] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687703840] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687724367] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687745070] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687766347] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687786813] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687808200] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687829617] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687850476] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687871466] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=2 accepted=2 written=2 dropped=0
+[INFO] [1796913717.687892107] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=2 accepted=2 written=2 dropped=0
+[INFO] [1796913717.687913122] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687934128] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=2 accepted=1 written=1 dropped=0
+[INFO] [1796913717.687954757] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913717.687975889] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.687996916] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.688017836] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.688046037] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.688067735] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.688088369] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.688108868] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.688129402] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.688154536] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.688176539] [drone_tracker_node]: Bag phase=complete accepted=6 written=6 dropped=0 peak_bytes=24417 reason=
+[INFO] [1796913717.688592270] [drone_tracker_node]: Round starting
+[INFO] [1796913717.697493131] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/closing/drone_rosbag_1796913717445095280_3731307504_2/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913717.700855444] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913717.720219663] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720317556] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720348480] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720374011] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720398247] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720419744] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720440682] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720462198] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720483070] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720504156] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720525573] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720546630] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720567935] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720588626] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720609372] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720631087] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720651863] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720672923] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=3 accepted=3 written=3 dropped=0
+[INFO] [1796913717.720693306] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=3 accepted=3 written=3 dropped=0
+[INFO] [1796913717.720714315] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720735471] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=2 accepted=1 written=1 dropped=0
+[INFO] [1796913717.720755921] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913717.720776681] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720804202] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720825500] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720846479] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720867268] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720888502] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720909692] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720929950] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720950536] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913717.720972674] [drone_tracker_node]: Bag phase=complete accepted=8 written=8 dropped=0 peak_bytes=24417 reason=
+Average tracking time per frame: 1.00 ms
+[INFO] [1796913717.724570110] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913717.759846511] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/closing/drone_rosbag_1796913717445095280_3731307504_1/data_0.db3' for READ_ONLY.
+[INFO] [1796913717.767272357] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/closing/drone_rosbag_1796913717445095280_3731307504_2/data_0.db3' for READ_ONLY.
+[INFO] [1796913717.849898576] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913717.850006572] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913717.850052886] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913718.007906376] [drone_tracker_node]: Tracker trigger received frame_id="ON" round=0
+[INFO] [1796913718.008094237] [drone_tracker_node]: Round starting
+[ERROR] [1796913718.008339826] [drone_tracker_node]: Bag unavailable: injected pre-session open failure; tracking continues
+[INFO] [1796913718.019801850] [drone_tracker_node]: Tracker state published round=0 value=0
+Average tracking time per frame: 1.41 ms
+[ERROR] [1796913718.057415963] [drone_tracker_node]: Round ended: recording failure
+[INFO] [1796913718.057687852] [drone_tracker_node]: Round starting
+[INFO] [1796913718.070080309] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913718.072210677] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/open_failure/drone_rosbag_1796913717837411579_3521869912_2/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913718.143692576] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143790689] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143820014] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143843613] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143865504] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143887245] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143908099] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143928780] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143950160] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143971208] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.143991739] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144012303] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144032488] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144053226] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144073877] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144094305] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144114638] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144135302] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=8 accepted=8 written=8 dropped=0
+[INFO] [1796913718.144159907] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=8 accepted=8 written=8 dropped=0
+[INFO] [1796913718.144180169] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144200942] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=7 accepted=1 written=1 dropped=0
+[INFO] [1796913718.144221157] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913718.144241370] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144262110] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144282462] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144303553] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144324403] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144345089] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144365219] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144386170] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144406589] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.144434320] [drone_tracker_node]: Bag phase=complete accepted=18 written=18 dropped=0 peak_bytes=24417 reason=
+Average tracking time per frame: 0.46 ms
+[INFO] [1796913718.148535139] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913718.184191101] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/open_failure/drone_rosbag_1796913717837411579_3521869912_2/data_0.db3' for READ_ONLY.
+[INFO] [1796913718.266964834] [drone_tracker_node]: Opening video file: test.mov
+[INFO] [1796913718.267072754] [drone_tracker_node]: Camera Intrinsics: fx=100 (supplied), fy=110 (supplied), cx=50, cy=40
+[INFO] [1796913718.267118295] [drone_tracker_node]: Camera FOV: horizontal=53.13 deg, vertical=39.97 deg
+Package share directory: /work/ros2_ws/install/drone_tracker/share/drone_tracker
+YOLO worker thread started.
+[INFO] [1796913718.423883584] [drone_tracker_node]: Tracker trigger received frame_id="ON" round=0
+[INFO] [1796913718.423996021] [drone_tracker_node]: Round starting
+[INFO] [1796913718.437988429] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/thread_failure/drone_rosbag_1796913718254545196_2438640233_1/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913718.441373919] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441471889] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441501509] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441525229] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441547513] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441568363] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441589535] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441610317] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441630967] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441651104] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441671906] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441692654] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441713106] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441733384] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441754127] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441774256] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441794801] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441815808] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441836291] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441856722] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441876299] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441896189] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441916030] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913718.441935847] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441955490] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.441981851] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.442002633] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.442023009] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.442043014] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.442062670] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.442082656] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.442103411] [drone_tracker_node]: Bag phase=complete accepted=1 written=1 dropped=0 peak_bytes=56 reason=
+[ERROR] [1796913718.442402977] [drone_tracker_node]: Round start failed: injected round thread failure
+[INFO] [1796913718.444635254] [drone_tracker_node]: Round starting
+[INFO] [1796913718.457628048] [drone_tracker_node]: Tracker state published round=0 value=0
+[INFO] [1796913718.458248954] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/thread_failure/drone_rosbag_1796913718254545196_2438640233_2/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913718.531648147] [drone_tracker_node]: Bag topic=/fpv/altitude attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531741523] [drone_tracker_node]: Bag topic=/fpv/arm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531769768] [drone_tracker_node]: Bag topic=/fpv/control_command attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531792082] [drone_tracker_node]: Bag topic=/fpv/control_command_raw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531813515] [drone_tracker_node]: Bag topic=/fpv/failsafe attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531834443] [drone_tracker_node]: Bag topic=/fpv/gimbal attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531854776] [drone_tracker_node]: Bag topic=/fpv/gimbal_mode attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531875071] [drone_tracker_node]: Bag topic=/fpv/low_level_feedback attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531895721] [drone_tracker_node]: Bag topic=/fpv/mission_start attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531916065] [drone_tracker_node]: Bag topic=/fpv/mission_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531935910] [drone_tracker_node]: Bag topic=/fpv/motor_rpm attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531956114] [drone_tracker_node]: Bag topic=/fpv/odom attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531976036] [drone_tracker_node]: Bag topic=/fpv/offboard attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.531996354] [drone_tracker_node]: Bag topic=/fpv/radar/interceptor attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532016733] [drone_tracker_node]: Bag topic=/fpv/radar/target attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532036617] [drone_tracker_node]: Bag topic=/fpv/radar_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532056547] [drone_tracker_node]: Bag topic=/fpv/static_pressure attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532076331] [drone_tracker_node]: Bag topic=/fpv/target_bbox attempted=8 accepted=8 written=8 dropped=0
+[INFO] [1796913718.532096515] [drone_tracker_node]: Bag topic=/fpv/target_los attempted=8 accepted=8 written=8 dropped=0
+[INFO] [1796913718.532116819] [drone_tracker_node]: Bag topic=/fpv/temperature_baro attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532141225] [drone_tracker_node]: Bag topic=/fpv/tracker_image attempted=7 accepted=1 written=1 dropped=0
+[INFO] [1796913718.532161051] [drone_tracker_node]: Bag topic=/fpv/tracker_state attempted=1 accepted=1 written=1 dropped=0
+[INFO] [1796913718.532181660] [drone_tracker_node]: Bag topic=/fpv/tracker_trigger attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532203056] [drone_tracker_node]: Bag topic=/mavros/battery attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532223972] [drone_tracker_node]: Bag topic=/mavros/extended_state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532244737] [drone_tracker_node]: Bag topic=/mavros/global_position/global attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532265678] [drone_tracker_node]: Bag topic=/mavros/gpsstatus/gpsraw attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532285977] [drone_tracker_node]: Bag topic=/mavros/imu/data attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532306669] [drone_tracker_node]: Bag topic=/mavros/rc/in attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532327161] [drone_tracker_node]: Bag topic=/mavros/state attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532347991] [drone_tracker_node]: Bag topic=/mavros/statustext/send attempted=0 accepted=0 written=0 dropped=0
+[INFO] [1796913718.532377901] [drone_tracker_node]: Bag phase=complete accepted=18 written=18 dropped=0 peak_bytes=24417 reason=
+Average tracking time per frame: 0.40 ms
+[INFO] [1796913718.537523106] [drone_tracker_node]: Round ended: stop requested
+[INFO] [1796913718.570618104] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/thread_failure/drone_rosbag_1796913718254545196_2438640233_1/data_0.db3' for READ_ONLY.
+[INFO] [1796913718.578084928] [rosbag2_storage]: Opened database '/tmp/ignored-on-294856896989382/thread_failure/drone_rosbag_1796913718254545196_2438640233_2/data_0.db3' for READ_ONLY.
+[INFO] [1796913718.587737470] [rosbag2_storage]: Opened database '/tmp/bag-queue-294858101019400/round/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913718.597838753] [rosbag2_storage]: Opened database '/tmp/bag-queue-294858101019400/round/data_0.db3' for READ_ONLY.
+[INFO] [1796913718.604192460] [rosbag2_storage]: Opened database '/tmp/bag-queue-294858101019400/bytes/data/data_0.db3' for READ_WRITE.
+[INFO] [1796913718.725947698] [drone_tracker_node]: Opening camera device: /dev/video10
+Native camera delivered dimensions differ from configured recording geometry
+
+      Start 14: ros_affinity_initialization_tests
+14/75 Test #14: ros_affinity_initialization_tests ..............   Passed    0.85 sec
+      Start 15: ros_continuous_camera_tests
+15/75 Test #15: ros_continuous_camera_tests ....................   Passed   12.20 sec
+      Start 16: ros_initialization_tests
+16/75 Test #16: ros_initialization_tests .......................   Passed    1.83 sec
+      Start 17: jetson_config_tests
+17/75 Test #17: jetson_config_tests ............................   Passed    0.81 sec
+      Start 18: diagnostic_tests
+18/75 Test #18: diagnostic_tests ...............................   Passed    6.69 sec
+      Start 19: recording_catalog_policy_tests
+19/75 Test #19: recording_catalog_policy_tests .................   Passed    0.02 sec
+      Start 20: recording_transport_tests
+20/75 Test #20: recording_transport_tests ......................   Passed    0.76 sec
+      Start 21: recording_affinity_tests
+21/75 Test #21: recording_affinity_tests .......................   Passed    0.22 sec
+      Start 22: recording_writer_tests
+22/75 Test #22: recording_writer_tests .........................   Passed    0.23 sec
+      Start 23: observation_output_tests
+23/75 Test #23: observation_output_tests .......................   Passed    0.09 sec
+      Start 24: target_los_tests
+24/75 Test #24: target_los_tests ...............................   Passed    0.02 sec
+      Start 25: yolo_output_adapter_tests
+25/75 Test #25: yolo_output_adapter_tests ......................   Passed    7.99 sec
+      Start 26: model_contract_tests
+26/75 Test #26: model_contract_tests ...........................   Passed    0.04 sec
+      Start 27: preprocess_common_tests
+27/75 Test #27: preprocess_common_tests ........................   Passed    0.02 sec
+      Start 28: preprocess_contract_tests
+28/75 Test #28: preprocess_contract_tests ......................   Passed    0.23 sec
+      Start 29: hybrid_tracker_tests
+29/75 Test #29: hybrid_tracker_tests ...........................   Passed    0.11 sec
+      Start 30: platform_contract_tests
+30/75 Test #30: platform_contract_tests ........................   Passed    0.11 sec
+      Start 31: diagnostic_tracker_tests
+31/75 Test #31: diagnostic_tracker_tests .......................   Passed    4.98 sec
+      Start 32: rknn_preprocess_tests
+32/75 Test #32: rknn_preprocess_tests ..........................   Passed    0.13 sec
+      Start 33: recovery_regression_tests
+33/75 Test #33: recovery_regression_tests ......................   Passed    0.11 sec
+      Start 34: platform_selection_tests
+34/75 Test #34: platform_selection_tests .......................   Passed    0.22 sec
+      Start 35: recording_startup_inspect_tests
+35/75 Test #35: recording_startup_inspect_tests ................   Passed    0.95 sec
+      Start 36: osd_yaml_tests
+36/75 Test #36: osd_yaml_tests .................................   Passed    0.05 sec
+      Start 37: osd_mission_state_tests
+37/75 Test #37: osd_mission_state_tests ........................   Passed    0.02 sec
+      Start 38: osd_pipeline_state_tests
+38/75 Test #38: osd_pipeline_state_tests .......................   Passed    0.02 sec
+      Start 39: osd_config_tests
+39/75 Test #39: osd_config_tests ...............................   Passed    0.03 sec
+      Start 40: osd_timing_tests
+40/75 Test #40: osd_timing_tests ...............................   Passed    0.02 sec
+      Start 41: osd_presenter_tests
+41/75 Test #41: osd_presenter_tests ............................   Passed    1.18 sec
+      Start 42: osd_geometry_tests
+42/75 Test #42: osd_geometry_tests .............................   Passed    0.03 sec
+      Start 43: osd_layout_tests
+43/75 Test #43: osd_layout_tests ...............................   Passed    7.57 sec
+      Start 44: osd_short_text_tests
+44/75 Test #44: osd_short_text_tests ...........................   Passed    0.03 sec
+      Start 45: osd_hud_style_tests
+45/75 Test #45: osd_hud_style_tests ............................   Passed    1.43 sec
+      Start 46: osd_rssi_tests
+46/75 Test #46: osd_rssi_tests .................................   Passed    1.23 sec
+      Start 47: osd_telemetry_tests
+47/75 Test #47: osd_telemetry_tests ............................   Passed    0.03 sec
+      Start 48: ros_osd_telemetry_tests
+48/75 Test #48: ros_osd_telemetry_tests ........................   Passed    1.10 sec
+      Start 49: nanotrack_baseline_tests
+49/75 Test #49: nanotrack_baseline_tests .......................   Passed    0.08 sec
+      Start 50: nanotrack_baseline_help
+50/75 Test #50: nanotrack_baseline_help ........................   Passed    0.07 sec
+      Start 51: baseline_rknn_session_tests
+51/75 Test #51: baseline_rknn_session_tests ....................   Passed    0.04 sec
+      Start 52: baseline_rknn_nanotrack_backend_tests
+52/75 Test #52: baseline_rknn_nanotrack_backend_tests ..........   Passed    0.14 sec
+      Start 53: baseline_nanotrack_preprocess_tests
+53/75 Test #53: baseline_nanotrack_preprocess_tests ............   Passed    0.76 sec
+      Start 54: baseline_video_fixtures
+54/75 Test #54: baseline_video_fixtures ........................   Passed    0.27 sec
+      Start 55: baseline_video_observation
+55/75 Test #55: baseline_video_observation .....................   Passed    0.15 sec
+      Start 56: baseline_runner_tests
+56/75 Test #56: baseline_runner_tests ..........................   Passed    1.59 sec
+      Start 57: baseline_code_identity_tests
+57/75 Test #57: baseline_code_identity_tests ...................   Passed    2.81 sec
+      Start 58: search_direct_direct_backend_tests
+58/75 Test #58: search_direct_direct_backend_tests .............   Passed    0.15 sec
+      Start 59: search_direct_direct_failure_tests
+59/75 Test #59: search_direct_direct_failure_tests .............   Passed    0.12 sec
+      Start 60: search_direct_help
+60/75 Test #60: search_direct_help .............................   Passed    0.07 sec
+      Start 61: search_direct_probe_help
+61/75 Test #61: search_direct_probe_help .......................   Passed    0.04 sec
+      Start 62: search_direct_probe_missing_models
+62/75 Test #62: search_direct_probe_missing_models .............   Passed    0.03 sec
+      Start 63: search_direct_missing_config
+63/75 Test #63: search_direct_missing_config ...................   Passed    0.06 sec
+      Start 64: search_direct_video_fixtures
+64/75 Test #64: search_direct_video_fixtures ...................   Passed    0.27 sec
+      Start 65: search_direct_runner_tests
+65/75 Test #65: search_direct_runner_tests .....................   Passed    1.38 sec
+      Start 66: nanotrack_window_tests
+66/75 Test #66: nanotrack_window_tests .........................   Passed    2.75 sec
+      Start 67: nanotrack_window_help
+67/75 Test #67: nanotrack_window_help ..........................   Passed    0.13 sec
+      Start 68: nanotrack_window_performance_tests
+68/75 Test #68: nanotrack_window_performance_tests .............   Passed    0.02 sec
+      Start 69: nanotrack_window_performance_exit_tests
+69/75 Test #69: nanotrack_window_performance_exit_tests ........   Passed    0.18 sec
+      Start 70: tracking_regression_intrinsics_tests
+70/75 Test #70: tracking_regression_intrinsics_tests ...........   Passed    0.03 sec
+      Start 71: tracking_regression_python
+71/75 Test #71: tracking_regression_python .....................   Passed   11.79 sec
+      Start 72: tracking_regression_source_tests
+72/75 Test #72: tracking_regression_source_tests ...............   Passed   67.07 sec
+      Start 73: tracking_regression_round_tests
+73/75 Test #73: tracking_regression_round_tests ................   Passed    2.71 sec
+      Start 74: tracking_regression_cpu_observer_integration
+74/75 Test #74: tracking_regression_cpu_observer_integration ...   Passed    0.20 sec
+      Start 75: tracking_regression_preflight
+75/75 Test #75: tracking_regression_preflight ..................   Passed    2.09 sec
+
+99% tests passed, 1 tests failed out of 75
+
+Total Test time (real) = 200.71 sec
+
+The following tests FAILED:
+	 13 - ros_video_tests (Failed)
+Errors while running CTest

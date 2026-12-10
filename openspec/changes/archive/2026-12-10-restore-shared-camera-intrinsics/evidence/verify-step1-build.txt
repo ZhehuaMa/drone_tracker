@@ -1,0 +1,48 @@
+Backend: amd64; target: ARM64; image: sha256:025d0aa88983b0646a1b7a4d25cbc13dc96a6206e0148475bbfd5fad15057421
+Install: /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/install/drone_tracker
+Logs: /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/log
+Starting >>> quadrotor_msgs
+Finished <<< quadrotor_msgs [0.27s]
+Starting >>> drone_tracker
+Finished <<< drone_tracker [4.33s]
+
+Summary: 2 packages finished [4.77s]
+install/drone_tracker/lib/drone_tracker/drone_tracker_node: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (GNU/Linux), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, BuildID[sha1]=60b99816935da5d698f56d318fd0201196d1726b, for GNU/Linux 3.7.0, not stripped
+-- Found ament_cmake: 1.3.14 (/opt/ros/humble/share/ament_cmake/cmake)
+-- Found rclcpp: 16.0.21 (/opt/ros/humble/share/rclcpp/cmake)
+-- Found rosidl_generator_c: 3.1.9 (/opt/ros/humble/share/rosidl_generator_c/cmake)
+-- Found rosidl_adapter: 3.1.9 (/opt/ros/humble/share/rosidl_adapter/cmake)
+-- Found rosidl_generator_cpp: 3.1.9 (/opt/ros/humble/share/rosidl_generator_cpp/cmake)
+-- Using all available rosidl_typesupport_c: rosidl_typesupport_fastrtps_c;rosidl_typesupport_introspection_c
+-- Using all available rosidl_typesupport_cpp: rosidl_typesupport_fastrtps_cpp;rosidl_typesupport_introspection_cpp
+-- Found rmw_implementation_cmake: 6.1.4 (/opt/ros/humble/share/rmw_implementation_cmake/cmake)
+-- Found rmw_fastrtps_cpp: 6.2.10 (/opt/ros/humble/share/rmw_fastrtps_cpp/cmake)
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.2")  
+-- Using RMW implementation 'rmw_fastrtps_cpp' as default
+-- Found sensor_msgs: 4.9.2 (/opt/ros/humble/share/sensor_msgs/cmake)
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.2") found components: Crypto 
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /work/ros2_ws/build/native-resource-limit
+Consolidate compiler generated dependencies of target tracking_regression_native_resource_limit
+[100%] Built target tracking_regression_native_resource_limit
+Internal ctest changing into directory: /work/ros2_ws/build/native-resource-limit
+Test project /work/ros2_ws/build/native-resource-limit
+    Start 1: tracking_regression_native_resource_limit
+1/1 Test #1: tracking_regression_native_resource_limit ...   Passed    0.33 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.33 sec
+Internal ctest changing into directory: /work/ros2_ws/build/drone_tracker
+Test project /work/ros2_ws/build/drone_tracker
+    Start  1: camera_intrinsics_tests
+1/2 Test  #1: camera_intrinsics_tests ..........   Passed    0.02 sec
+    Start 17: jetson_config_tests
+2/2 Test #17: jetson_config_tests ..............   Passed    0.84 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.86 sec
+Build succeeded. ARM64 install: /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/install/drone_tracker
+For packaging pass --install-root /home/mzh/nickluo/drone_tracker/.docker-artifacts/backends/amd64/install/drone_tracker explicitly.

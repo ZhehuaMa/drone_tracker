@@ -96,7 +96,7 @@ rclcpp::NodeOptions options() {
         {"tracker.yolo_engine", "/models/yolo.rknn"},
         {"tracker.nano_template_backbone", "/models/template.rknn"},
         {"tracker.nano_search_backbone", "/models/search.rknn"}, {"tracker.nano_head", "/models/head.rknn"},
-        {"camera.fx", 100.0}, {"camera.fy", 110.0}, {"camera.cx", 50.0}, {"camera.cy", 40.0},
+        {"camera.fx", 100.0}, {"camera.fy", 110.0},
         {"tracker.enable_dcf", false}, {"tracker.yolo_interval", 1}, {"tracker.lost_max_count", 2},
         {"tracker.frame_buffer_size", 8}, {"visualized_result", false}, {"need_save", false},
         {"recording.enabled", false}, {"osd.enabled", false}, {"use_history_timestamp", false},

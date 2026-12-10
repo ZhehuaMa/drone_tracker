@@ -1,0 +1,19 @@
+[
+  {
+    "scenario": "video-derived",
+    "exit": 0,
+    "duration_seconds": 2.958166515978519,
+    "bbox_messages": 2,
+    "states": [
+      0
+    ],
+    "intrinsics": [
+      445.13888888888886,
+      532.2222222222222,
+      320.5,
+      239.5
+    ],
+    "fx_source": "calculated",
+    "fy_source": "calculated"
+  }
+]

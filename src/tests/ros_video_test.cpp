@@ -30,6 +30,15 @@ struct DroneTrackerNodeTestAccess {
         node.imu_callback(message);
     }
     static CameraIntrinsics intrinsics(const DroneTrackerNode &node) { return node.cam_intrinsics_; }
+    static auto metadata(const DroneTrackerNode &node) { return node.intrinsicsMetadata(); }
+    static double losYaw(DroneTrackerNode &node, double x, double y) {
+        vision_msgs::msg::Detection2D box_message{};
+        geometry_msgs::msg::TwistStamped los{};
+        const cv::Rect2d box{x - 1, y - 1, 2, 2};
+        const auto rotation{cv::Matx33d::eye()};
+        node.observation_builder_->build(&box, 1000000000, &rotation, false, box_message, los);
+        return los.twist.linear.z;
+    }
     static BagSession::Status bagStatus(DroneTrackerNode &node) {
         std::lock_guard<std::mutex> lock{node.bag_status_mutex_};
         return node.last_bag_status_;
@@ -56,7 +65,9 @@ Message decodeBag(const rosbag2_storage::SerializedBagMessage &item) {
 struct SourceTrace {
     std::string video{};
     FrameSourceConfig config{};
-    std::atomic<int> starts{}, stops{}, delivered{};
+    std::atomic<int> starts{}, stops{}, delivered{}, destroyed{};
+    int width{100}, height{80};
+    bool size_valid{true};
     std::atomic_bool active{}, eof{}, fail_start{}, fail_input{}, tail_race{}, long_gap{};
     std::atomic<int> limit{10000};
     std::atomic<std::uint64_t> fixed_timestamp{}, fixed_timestamp_step{};
@@ -74,6 +85,7 @@ struct SourceTrace {
 class Source final : public FrameSource, public CameraRecordingControl {
 public:
     explicit Source(std::shared_ptr<SourceTrace> trace) : trace_{std::move(trace)} {}
+    ~Source() override { ++trace_->destroyed; }
     CameraRecordingControl *recordingControl() noexcept override { return this; }
     void useSessionControl(std::uint64_t) override { trace_->session_control = true; }
     CameraRecordingStatus recordingRequestStatus() const override {
@@ -105,7 +117,7 @@ public:
     }
     bool stop() override { ++trace_->stops; trace_->active = false; return true; }
     bool isRunning() const override { return trace_->active; }
-    bool getImageSize(int &w, int &h) const override { w = 100; h = 80; return true; }
+    bool getImageSize(int &w, int &h) const override { w = trace_->width; h = trace_->height; return trace_->size_valid; }
     FrameSourceStatus status() const override {
         FrameSourceStatus result{trace_->fail_input || trace_->fail_start ? FrameSourceState::Failed
             : trace_->eof ? FrameSourceState::Eof : FrameSourceState::Running, "controlled", "test source"};
@@ -210,10 +222,11 @@ private:
 };
 rclcpp::NodeOptions options(std::vector<rclcpp::Parameter> extra = {}) {
     std::vector<rclcpp::Parameter> values{
-        {"video_source", "test.mov"}, {"tracker.yolo_engine", "/models/yolo.rknn"},
+        {"video_source", "test.mov"}, {"mv_camera.width_px", 100}, {"mv_camera.height_px", 80},
+        {"tracker.yolo_engine", "/models/yolo.rknn"},
         {"tracker.nano_template_backbone", "template.rknn"}, {"tracker.nano_search_backbone", "search.rknn"},
         {"tracker.nano_head", "head.rknn"}, {"camera.fx", 100.0}, {"camera.fy", 110.0},
-        {"camera.cx", 50.0}, {"camera.cy", 40.0}, {"tracker.enable_dcf", false},
+        {"tracker.enable_dcf", false},
         {"tracker.yolo_interval", 1}, {"tracker.lost_max_count", 2}, {"visualized_result", true}};
     for (const auto &parameter : extra) {
         values.erase(std::remove_if(values.begin(), values.end(), [&](const auto &v) {
@@ -371,6 +384,69 @@ void osdCompatibility() {
     } catch (const std::exception &) { rejected = true; }
     require(rejected && source->starts == 0 && failed->shutdowns == 1, "OSD init did not roll back");
 }
+rclcpp::NodeOptions omitFocals(rclcpp::NodeOptions config, bool keep_fx = false) {
+    auto values{config.parameter_overrides()};
+    values.erase(std::remove_if(values.begin(), values.end(), [keep_fx](const auto &parameter) {
+        return parameter.get_name() == "camera.fy" || (!keep_fx && parameter.get_name() == "camera.fx");
+    }), values.end());
+    config.parameter_overrides(values);
+    return config;
+}
+void calibrationConfiguration() {
+    auto config{omitFocals(options({{"mv_camera.focal_length_mm", 4.0}, {"mv_camera.pixel_size_um", 3.0},
+        {"mv_camera.width_px", 200}, {"mv_camera.height_px", 160}}))};
+    for (bool partial : {false, true}) {
+        auto current{config};
+        if (partial) {
+            auto values{current.parameter_overrides()}; values.emplace_back("camera.fx", 912.3456789012345);
+            current.parameter_overrides(values);
+        }
+        auto source{std::make_shared<SourceTrace>()};
+        auto node{std::make_shared<DroneTrackerNode>(current,
+            std::make_unique<Factory>(std::make_shared<Trace>(), source, std::make_shared<ModelPaths>()))};
+        const auto camera{DroneTrackerNodeTestAccess::intrinsics(*node)};
+        require(std::abs(camera.fy - 2000.0 / 3) < 1e-10, "Video focal derivation differs");
+        require(camera.px == 50 && camera.py == 40 && camera.fx_supplied == partial,
+            "Shared center or focal provenance differs");
+        require(std::abs(camera.fx - (partial ? 912.3456789012345 : 2000.0 / 3)) < 1e-10,
+            "Partial focal override was changed");
+        require(std::abs(DroneTrackerNodeTestAccess::losYaw(*node, 60, 40)
+            - std::atan2(-10.0 / camera.fx, 1.0)) < 1e-12, "LOS did not use resolved tracking calibration");
+        for (const auto &parameter : std::vector<rclcpp::Parameter>{{"mv_camera.focal_length_mm", 8.0},
+                 {"mv_camera.pixel_size_um", 2.0}, {"mv_camera.width_px", 300}}) {
+            const auto rejected{node->set_parameter(parameter)};
+            require(!rejected.successful && rejected.reason.find("restart") != std::string::npos,
+                "Resolved camera geometry changed at runtime");
+        }
+    }
+    for (int failure{}; failure < 3; ++failure) {
+        auto source{std::make_shared<SourceTrace>()};
+        auto current{options()};
+        if (failure == 0) { source->size_valid = false; }
+        if (failure == 1) { source->width = 0; }
+        if (failure == 2) {
+            current = options({{"video_source", "video0"}, {"mv_camera.capture_mode", "continuous"},
+                {"mv_camera.trigger_rate_hz", 0.0}, {"mv_camera.media_device", "/dev/media0"},
+                {"mv_camera.sensor_entity", "test sensor"}, {"mv_camera.width_px", 1920},
+                {"mv_camera.height_px", 1200}});
+        }
+        bool rejected{};
+        try {
+            DroneTrackerNode node{current, std::make_unique<Factory>(std::make_shared<Trace>(), source,
+                std::make_shared<ModelPaths>())};
+        } catch (const std::invalid_argument &) { rejected = true; }
+        require(rejected && source->destroyed == 1 && source->starts == 0,
+            "Invalid image geometry did not release unstarted source");
+    }
+    bool rejected{};
+    try {
+        Harness missing{omitFocals(options())};
+    } catch (const std::invalid_argument &error) {
+        rejected = std::string{error.what()}.find("explicitly supplied") != std::string::npos;
+    }
+    require(rejected, "Video inherited unrelated physical defaults");
+}
+
 void configuration() {
     for (const auto &parameter : std::vector<rclcpp::Parameter>{
         {"tracker.yolo_engine", ""}, {"tracker.nano_template_backbone", ""},
@@ -867,6 +943,56 @@ void observationTemplates() {
         const auto camera{DroneTrackerNodeTestAccess::intrinsics(*h.node)};
         require(camera.fx == 100 && camera.fy == 110, "template implicitly rescaled explicit intrinsics");
     }
+}
+
+void derivedTemplatesAndIdentity() {
+    for (const char *name : {"rk3576_ar0234_camera_params.yaml", "rk3576_sc233hgs_production_params.yaml"}) {
+        auto config{omitFocals(options({{"video_source", "video0"}, {"osd.enabled", false}, {"need_save", false},
+            {"mv_camera.width_px", 1920}, {"mv_camera.height_px", 1200}, {"recording.enabled", false}}))};
+        config.arguments({"--ros-args", "--params-file", std::string{OBSERVATION_REPO_ROOT} + "/parameters/" + name});
+        auto source{std::make_shared<SourceTrace>()}; source->width = 1920; source->height = 1200;
+        DroneTrackerNode node{config, std::make_unique<Factory>(std::make_shared<Trace>(), source,
+            std::make_shared<ModelPaths>())};
+        const auto camera{DroneTrackerNodeTestAccess::intrinsics(node)};
+        require(std::abs(camera.fx - 4000.0 / 3) < 1e-10 && camera.px == 960 && camera.py == 600,
+            "Camera template did not derive native intrinsics");
+        const auto metadata{DroneTrackerNodeTestAccess::metadata(node)};
+        require(metadata.size() == 8 && std::stod(metadata.front().second) == camera.fx,
+            "Effective metadata lost double precision");
+    }
+    auto video{omitFocals(options())};
+    video.arguments({"--ros-args", "--params-file", std::string{OBSERVATION_REPO_ROOT}
+        + "/parameters/rk3576_video_params.yaml"});
+    bool rejected{};
+    try { Harness unfilled{video}; }
+    catch (const std::invalid_argument &error) {
+        rejected = std::string{error.what()}.find("mv_camera.focal_length_mm") != std::string::npos;
+    }
+    require(rejected, "Unfilled video template did not fail clearly");
+    const auto directory{std::filesystem::temp_directory_path() / "intrinsics-recording-identity-test"};
+    std::filesystem::create_directories(directory);
+    const auto model{directory / "model.rknn"}; std::ofstream{model} << "test model identity";
+    auto config{omitFocals(options({{"video_source", "video0"}, {"mv_camera.sensor_model", "sc233hgs"},
+        {"mv_camera.capture_mode", "continuous"}, {"mv_camera.trigger_rate_hz", 0.0},
+        {"mv_camera.media_device", "/dev/media0"}, {"mv_camera.sensor_entity", "test sensor"},
+        {"mv_camera.width_px", 100}, {"mv_camera.height_px", 80}, {"mv_camera.focal_length_mm", 4.0},
+        {"mv_camera.pixel_size_um", 3.0}, {"recording.enabled", true},
+        {"tracker.yolo_engine", model.string()}, {"tracker.nano_template_backbone", model.string()},
+        {"tracker.nano_search_backbone", model.string()}, {"tracker.nano_head", model.string()}}))};
+    auto source{std::make_shared<SourceTrace>()};
+    DroneTrackerNode node{config, std::make_unique<Factory>(std::make_shared<Trace>(), source,
+        std::make_shared<ModelPaths>())};
+    const auto &identity{source->config.camera_recording.identity};
+    require(source->config.camera_recording.preparation_error.empty(), "Recording identity preparation failed");
+    for (const auto &entry : DroneTrackerNodeTestAccess::metadata(node)) {
+        const auto line{entry.first + "=" + entry.second + "\n"};
+        const auto position{identity.find(line)};
+        require(position != std::string::npos && identity.find(entry.first + "=", position + 1) == std::string::npos,
+            "Recording effective identity key missing or duplicated");
+    }
+    require(identity.find("camera.fx=nan") == std::string::npos && source->starts == 0,
+        "Recording identity contains unresolved values or started capture");
+    std::filesystem::remove_all(directory);
 }
 
 void pairedBagAdmission() {
@@ -1935,10 +2061,12 @@ int main(int argc, char **argv) {
             rclcpp::shutdown();
             return 0;
         }
+        calibrationConfiguration();
         configuration();
         observationEndpoints();
         repeatedObservationKeepsImageAndState();
         observationTemplates();
+        derivedTemplatesAndIdentity();
         pairedBagAdmission();
         osdCompatibility();
         messagesAndRestart();

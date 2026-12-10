@@ -1,0 +1,4 @@
+backend=amd64
+target=arm64
+image=sha256:025d0aa88983b0646a1b7a4d25cbc13dc96a6206e0148475bbfd5fad15057421
+toolchain=f9465afa6c9fca0a6b854eeebed5d4734db3c7303862d5b3bf2a16df9443a31f

@@ -1,0 +1,185 @@
+drone_tracker_node:
+  ros__parameters:
+    bag:
+      bench_profile: false
+      image:
+        burst_bytes: 16777216
+        bytes_per_second: 16777216
+      max_file_bytes: 268435456
+      max_total_bytes: 5368709120
+      min_free_bytes: 5368709120
+      observations:
+        max_hz: 0.0
+      topics:
+        altitude:
+          max_hz: 25.0
+          name: /fpv/altitude
+        arm:
+          max_hz: 0.0
+          name: /fpv/arm
+        battery:
+          max_hz: 0.0
+          name: /mavros/battery
+        bench_status:
+          max_hz: 0.0
+          name: /bench_pid_tuner/status
+        body_imu:
+          max_hz: 100.0
+          name: /mavros/imu/data
+        control:
+          max_hz: 0.0
+          name: /fpv/control_command
+        control_raw:
+          max_hz: 0.0
+          name: /fpv/control_command_raw
+        extended_state:
+          max_hz: 0.0
+          name: /mavros/extended_state
+        failsafe:
+          max_hz: 0.0
+          name: /fpv/failsafe
+        flight_state:
+          max_hz: 0.0
+          name: /mavros/state
+        gimbal:
+          max_hz: 100.0
+          name: /fpv/gimbal
+        gimbal_mode:
+          max_hz: 0.0
+          name: /fpv/gimbal_mode
+        gps_fix:
+          max_hz: 0.0
+          name: /mavros/global_position/global
+        gps_raw:
+          max_hz: 0.0
+          name: /mavros/gpsstatus/gpsraw
+        low_level_feedback:
+          max_hz: 0.0
+          name: /fpv/low_level_feedback
+        mission_start:
+          max_hz: 0.0
+          name: /fpv/mission_start
+        mission_state:
+          max_hz: 0.0
+          name: /fpv/mission_state
+        motor_rpm:
+          max_hz: 25.0
+          name: /fpv/motor_rpm
+        odom:
+          max_hz: 50.0
+          name: /fpv/odom
+        offboard:
+          max_hz: 0.0
+          name: /fpv/offboard
+        pressure:
+          max_hz: 25.0
+          name: /fpv/static_pressure
+        radar_interceptor:
+          max_hz: 0.0
+          name: /fpv/radar/interceptor
+        radar_state:
+          max_hz: 0.0
+          name: /fpv/radar_state
+        radar_target:
+          max_hz: 0.0
+          name: /fpv/radar/target
+        rc_in:
+          max_hz: 25.0
+          name: /mavros/rc/in
+        status_text:
+          max_hz: 0.0
+          name: /mavros/statustext/send
+        target_bbox:
+          name: /fpv/target_bbox
+        target_los:
+          name: /fpv/target_los
+        temperature:
+          max_hz: 25.0
+          name: /fpv/temperature_baro
+        tracker_image:
+          max_hz: 2.0
+          name: /fpv/tracker_image
+        tracker_state:
+          max_hz: 0.0
+          name: /fpv/tracker_state
+        trigger:
+          max_hz: 0.0
+          name: /fpv/tracker_trigger
+    diagnostics:
+      mode: 'off'
+      socket: /run/drone_tracker/diagnostics.sock
+    los.rate_filter_tau: 0.12
+    mv_camera:
+      buffer_count: 4
+      capture_mode: continuous
+      flip: false
+      focal_length_mm: 4.0
+      fps: 60
+      height_px: 1200
+      media_device: /dev/media0
+      mirror: false
+      output_height_px: 0
+      output_width_px: 0
+      pixel_size_um: 3.0
+      sensor_entity: m00_b_mvcam 4-003b
+      sensor_model: ar0234
+      trigger_rate_hz: 0.0
+      width_px: 1920
+    need_save: false
+    osd:
+      battery_cells: 0
+      connector: HDMI-A-1
+      craft_name: FPV
+      drm_device: /dev/dri/card0
+      enabled: false
+      frame_stale_ms: 1000
+      height: 480
+      refresh_hz: 60.0
+      render_path: cached-overlay
+      telemetry_timeout_ms: 2000
+      timing_enabled: false
+      width: 720
+    publish_prediction: false
+    recording:
+      bitrate_bps: 90000000
+      directory: /var/lib/drone_tracker/recordings
+      enabled: false
+      max_total_bytes: 21474836480
+      min_free_bytes: 5368709120
+      segment_seconds: 60
+      sync_interval_ms: 1000
+    save_path: /tmp/drone-recordings
+    tracker:
+      dcf_fixed_template: true
+      dcf_lambda: 0.0001
+      dcf_learning_rate: 0.01
+      dcf_max_div_factor: 0.5
+      dcf_psr_thresh: 5.0
+      enable_dcf: false
+      frame_buffer_size: 30
+      iou_calibrate_threshold: 0.8
+      iou_reset_threshold: 0.4
+      jump_tolerance: 3
+      kf_q_a: 50000.0
+      kf_q_size: 1000.0
+      kf_r_pos: 4.0
+      kf_r_size: 4.0
+      lost_max_count: 5
+      max_box_area_ratio: 0.8
+      max_position_jump: 150.0
+      max_size_jump_ratio: 2.0
+      nano_backbone: ''
+      nano_head: /home/firefly/yab26/models/head.rknn
+      nano_search_backbone: /home/firefly/yab26/models/search_backbone.rknn
+      nano_template_backbone: /home/firefly/yab26/models/template_backbone.rknn
+      tracking_roi_scale_factor: 2.0
+      yolo_conf_threshold: 0.5
+      yolo_engine: /home/firefly/yab26/models/balloon_best_zoo6_int8_fp16_cls.rknn
+      yolo_interval: 4
+      yolo_nms_threshold: 0.45
+      yolo_recall_relax_ratio: 1.0
+      yolo_target_class_id: 0
+    use_history_timestamp: false
+    use_sim_time: false
+    video_source: /home/firefly/codex-intrinsics-20261210/input.mov
+    visualized_result: false

@@ -25,6 +25,41 @@ See the [camera recording guide](../src/platform/rk3576/recording/README.md#buil
 | [rk3576_ar0234_camera_params.yaml](rk3576_ar0234_camera_params.yaml) | AR0234 camera; software triggering by default; model paths must be supplied |
 | [rk3576_sc233hgs_production_params.yaml](rk3576_sc233hgs_production_params.yaml) | SC233HGS continuous capture; production paths and display/recording defaults require review for the actual board |
 
-Camera calibration values in the camera templates are simulated examples. They do not establish measured angular accuracy. Model, capture, clock, display, and recording settings are fixed at startup; restart the node after changing them. The [platform guide](../src/platform/README.md#camera-sources-and-configuration) explains supported fields and constraints.
+The camera templates derive focal values from the configured lens and pixel pitch. This approximation does not establish measured angular accuracy. Model, capture, clock, display, and recording settings are fixed at startup; restart the node after changing them. The [platform guide](../src/platform/README.md#camera-sources-and-configuration) explains supported fields and constraints.
 
-RK3576 target observations use `publish_prediction=false` and `los.rate_filter_tau=0.12` by default. Both are startup-only parameters. Intrinsics remain explicit input-pixel values, independent of HDMI dimensions. See [platform observations](../src/platform/README.md#rk3576-paired-target-observations) for time modes, message fields, QoS and bag migration.
+RK3576 target observations use `publish_prediction=false` and `los.rate_filter_tau=0.12` by default. Both are startup-only parameters. Both platforms resolve intrinsics in delivered-image pixels, independent of HDMI dimensions. See [platform observations](../src/platform/README.md#rk3576-paired-target-observations) for time modes, message fields, QoS and bag migration.
+
+## Lens and image geometry
+
+`mv_camera.focal_length_mm` is lens focal length in millimeters. `pixel_size_um`
+is physical sensor pixel pitch in micrometers; the calculation assumes square
+pixels. `width_px/height_px` describe the reference image at that pixel pitch.
+For a resized video, retain the recording camera's reference dimensions and use
+the decoded dimensions as the delivered size. Unknown cropping or binning needs
+its own calibration; the node does not infer it.
+
+Each omitted `camera.fx/fy` is calculated as:
+
+```text
+fx = focal_length_mm * 1000 / pixel_size_um * delivered_width / reference_width
+fy = focal_length_mm * 1000 / pixel_size_um * delivered_height / reference_height
+cx = delivered_width / 2.0
+cy = delivered_height / 2.0
+```
+
+For example, a 4 mm lens and 3 micrometer pixels give `fx=fy=1333.333...` at
+native resolution. Changing to an 8 mm lens doubles those values after restart.
+A measured positive `camera.fx` or `camera.fy` independently overrides its axis
+in delivered-image pixels and is never rescaled. Explicit zero, NaN, infinity,
+or an invalid type is an error rather than a request for calculation.
+
+The ROS video template deliberately has invalid physical placeholders. Fill its
+lens, pixel pitch, and reference dimensions for the camera that recorded the
+video, or uncomment both focal overrides. Video derivation requires those four
+physical fields explicitly; it never borrows unrelated default camera geometry.
+
+Remove `camera.cx/cy` from old ROS files: both platforms always calculate the
+center from delivered resolution. Lens, geometry, and focal changes require a
+node restart. For rollback, restore the previous binary together with its
+previous explicit-four-value RK3576 configuration. Standalone
+`replay_fp16.yaml` and `replay_int8.yaml` retain all four explicit intrinsics.

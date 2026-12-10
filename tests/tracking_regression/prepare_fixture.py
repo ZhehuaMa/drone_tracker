@@ -122,8 +122,10 @@ def freeze_algorithm(session):
                     value = text == 'true'
                 elif re.fullmatch(r'-?\d+', text):
                     value = int(text)
-                elif re.fullmatch(r'-?\d+\.\d+', text):
+                elif re.fullmatch(r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?', text):
                     value = float(text)
+                    if not math.isfinite(value):
+                        raise ValueError(f'session.identity.{key}: finite numeric value required')
                 else:
                     value = text
                 params[key] = value
