@@ -104,6 +104,15 @@ Full source-time visibility segments end at an OFF or new-round boundary before
 analysis windows are applied. Window clipping retains the original onset and
 acquisition/reacquisition kind, including boundaries that fall between frames.
 
+A selected frame can finish an update without being consumed, for example when
+the production tracker clears an implausible box jump. A matching `UpdateEnd`
+and `PublishSkipped` with reason `NotConsumed` establish the
+`selected_not_consumed` outcome. The exact run, round, update, and source-frame
+identities must agree, and the update must finish before the skip event. This is
+a known nonpublication, separate from a frame discarded by the latest-frame
+consumer. A visible frame in this category remains a miss. An unmatched skip
+event remains missing evidence; it cannot make accuracy available.
+
 Predictions are scored at their declared reference time after reversing the saved
 clock mapping. Their scorable observation population is separate from all-frame
 capture-time success. Later-reference boxes cannot reconstruct missing

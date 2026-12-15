@@ -66,3 +66,22 @@
 - Job 5 must refresh the supported build/install and deployment from the committed source. Existing original board/evaluator installations predate these repairs; isolated Step 2 candidate evidence remains retained.
 - Validation used the development Firefly RK3576 board and off-board evaluator. No production-board, camera/HDMI, flight, or Jetson hardware acceptance is claimed. `clang-tidy` and `clangd` were unavailable; supported compiler and focused checks passed. Step 3 reused and checked saved evidence rather than performing a new board execution.
 - Initial check evidence: existing host evaluator checks pass 15/15; strict OpenSpec validation and whitespace checks exit 0; regression-suite files are unchanged. The reviewer reproduced all four warnings before starting Apply.
+
+## Six-clip follow-up: 2026-12-15
+
+The later six-clip execution exposed an evaluator gap outside the earlier loop's
+fixtures. A selected frame in `1613-01` had an exact `UpdateEnd` followed by
+`PublishSkipped(NotConsumed)`, but scoring called it missing evidence. Task 8.2
+was reopened and repaired without changing runner or algorithm behavior.
+
+The [targeted validation report](./six-clip-evaluator-fix-validation.md) records
+the source identities, exact event join, requirement mapping, 22/22 passing
+evaluator tests, and six new successful evaluations of the unchanged run files.
+All six retain zero raw integrity issues. Five metric reports are unchanged; the
+sixth now makes its existing observed capture-time numbers authoritative because
+the nonpublication is known. Initial evaluations are preserved.
+
+Follow-up status: complete; Apply is 54/54 `all_done`. Targeted review found no new
+critical or warning issue. The earlier independent loop remains three steps;
+this focused follow-up does not replace its historical verification reports.
+Its one readability suggestion remains open.

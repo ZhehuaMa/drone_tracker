@@ -307,6 +307,63 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(rows[2]["placement_iou_50"])
         self.assertEqual(actual["windows"]["full"]["capture_time"]["visible_box_coverage"]["availability"], "unavailable")
 
+    def test_selected_not_consumed_uses_exact_completed_update_evidence(self):
+        run = read_run(self.run)
+        run_id = 37096915479527
+        frame_id, update_id = 597, 575
+        relative_ns = 9930155555
+        run["run"]["diagnostic_run_id"] = run_id
+        run["run"]["video"]["ending_ns"] = 10013477777
+        epoch = run["run"]["clock"]["epoch_origin_ns"]
+        run["frames"] = [dict(frame_id=frame_id, rebased_ns=epoch + relative_ns,
+                              relative_ns=relative_ns)]
+        run["dispositions"] = [dict(frame_id=frame_id, round_id=1, disposition="selected")]
+        completed = dict(type="UpdateEnd", run_id=run_id, round_id=1, capture_id=frame_id,
+            update_id=update_id, mono_ns=6451430118594, flags=12, reason="NanoJump")
+        skipped = dict(type="PublishSkipped", run_id=run_id, round_id=1, capture_id=frame_id,
+            update_id=update_id, mono_ns=6451430121005, flags=0, reason="NotConsumed")
+        windows = {"full": dict(start_ns=0, end_ns=10013477777)}
+
+        for box in ([0, 0, 10, 10], None):
+            with self.subTest(visible=box is not None):
+                labels = [label(596, relative_ns, box)]
+                frames = reconcile(run, [completed, skipped])
+                metrics, rows, observations = score(run, frames, labels, {"complete": True}, windows)
+                self.assertEqual(rows[0]["status"], "selected_not_consumed")
+                self.assertEqual(rows[0]["disposition"], "selected")
+                self.assertEqual(rows[0]["publication_skip"][0]["update_id"], update_id)
+                self.assertFalse(rows[0]["valid"])
+                self.assertIsNone(rows[0]["iou"])
+                self.assertEqual(observations, [])
+                metric = "visible_frame_success_iou_50" if box else "false_track_rate"
+                self.assertEqual(metrics["windows"]["full"]["capture_time"][metric]["value"], 0)
+
+        labels = [label(596, relative_ns, [0, 0, 10, 10])]
+        invalid_pairs = [
+            [skipped],
+            [dict(completed, flags=12 | 256), skipped],
+            [completed, dict(skipped, update_id=update_id + 1)],
+            [completed, dict(skipped, capture_id=frame_id + 1)],
+            [completed, dict(skipped, round_id=2)],
+            [completed, dict(skipped, run_id=run_id + 1)],
+            [dict(completed, round_id=2), dict(skipped, round_id=2)],
+            [dict(completed, run_id=run_id + 1), dict(skipped, run_id=run_id + 1)],
+            [completed, dict(skipped, reason="Stopped")],
+            [completed, dict(skipped, mono_ns=completed["mono_ns"] - 1)],
+        ]
+        for events in invalid_pairs:
+            with self.subTest(events=events):
+                frames = reconcile(run, events)
+                metrics, rows, _ = score(run, frames, labels, {"complete": True}, windows)
+                self.assertEqual(rows[0]["status"], "missing_evidence")
+                self.assertEqual(metrics["windows"]["full"]["capture_time"]
+                                 ["visible_box_coverage"]["availability"], "unavailable")
+
+        run["dispositions"][0]["disposition"] = "consumer_skipped"
+        frames = reconcile(run, [completed, skipped])
+        _, rows, _ = score(run, frames, labels, {"complete": True}, windows)
+        self.assertEqual(rows[0]["status"], "consumer_skipped")
+
     def test_calls_crossing_window_keep_full_duration_and_catchup_counts(self):
         run = read_run(self.run)
         m0 = run["run"]["clock"]["monotonic_origin_ns"]

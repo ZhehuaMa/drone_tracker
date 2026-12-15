@@ -114,8 +114,12 @@ def score(run, frames, labels, integrity, windows):
             else:
                 suppressed = [item for item in frame.get("suppressed_observations", [])
                               if item["round_id"] == row["round_id"]]
+                skipped = [item for item in frame.get("skipped_publications", [])
+                           if item["round_id"] == row["round_id"]]
                 if suppressed:
                     row.update(status="suppressed_publication", suppression=suppressed)
+                elif skipped:
+                    row.update(status="selected_not_consumed", publication_skip=skipped)
                 elif frame["disposition"] in ("consumer_skipped", "queue_rejected", "termination_residual",
                                                "round_stop_residual", "unsupplied"):
                     row["status"] = frame["disposition"]

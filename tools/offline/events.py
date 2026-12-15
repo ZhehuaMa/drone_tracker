@@ -39,6 +39,10 @@ def identity(row, field="update_id"):
 
 def reconcile(run, events):
     frames = {row["frame_id"]: dict(row, disposition="missing_evidence", round_id=0) for row in run["frames"]}
+    completed_updates = {
+        (*identity(row), row["capture_id"]): row
+        for row in events if row["type"] == "UpdateEnd"
+    }
     for row in run["dispositions"]:
         if row["frame_id"] in frames:
             frames[row["frame_id"]].update(row)
@@ -53,4 +57,14 @@ def reconcile(run, events):
         elif row["type"] == "ObservationSuppressed" and row["capture_id"] in frames:
             frames[row["capture_id"]].setdefault("suppressed_observations", []).append(
                 {key: row[key] for key in ("run_id", "round_id", "update_id", "mono_ns", "reason")})
+        elif (row["type"] == "PublishSkipped" and row["reason"] == "NotConsumed"
+              and row["capture_id"] in frames):
+            frame = frames[row["capture_id"]]
+            completed = completed_updates.get((*identity(row), row["capture_id"]))
+            if (completed is not None and row["run_id"] == run["run"]["diagnostic_run_id"]
+                    and frame["disposition"] == "selected" and frame["round_id"] == row["round_id"]
+                    and not completed["flags"] & 256 and completed["mono_ns"] <= row["mono_ns"]):
+                frame.setdefault("skipped_publications", []).append(
+                    {key: row[key] for key in
+                     ("run_id", "round_id", "capture_id", "update_id", "mono_ns", "reason")})
     return frames
