@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One Offline source-frame map row version 1",
+  "type": "object",
+  "required": ["schema_version", "frame_id", "frame_index", "presentation_ticks", "original_ns", "relative_ns", "rebased_ns", "width", "height", "pixel_sha256"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "frame_id": {"type": "integer", "minimum": 1, "description": "Stable source identity, independent of update or observation identities."},
+    "frame_index": {"type": "integer", "minimum": 0},
+    "presentation_ticks": {"type": "integer", "description": "Original decoder presentation ticks using run.video's rational time base."},
+    "original_ns": {"type": "integer"}, "relative_ns": {"type": "integer"},
+    "rebased_ns": {"type": "integer", "description": "E0+relative_ns; production frame interface floors to microseconds."},
+    "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1},
+    "pixel_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

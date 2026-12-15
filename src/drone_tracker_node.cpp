@@ -36,20 +36,26 @@ static const std::string TOPIC_TRACKER_TRIGGER = "/fpv/tracker_trigger";
 DroneTrackerNode::DroneTrackerNode(const rclcpp::NodeOptions &options,
     std::unique_ptr<PlatformFactory> factory,
     std::function<std::thread(std::function<void()>)> launcher, std::function<void(const char *)> recording_hook,
-    std::unique_ptr<osd::DisplayBackend> display_backend)
+    std::unique_ptr<osd::DisplayBackend> display_backend, std::shared_ptr<offline::Observer> observer)
     : DroneTrackerNode(cpu_affinity::enter(cpu_affinity::Role::RosTransport), options,
-        std::move(factory), std::move(launcher), std::move(recording_hook), std::move(display_backend)) {}
+        std::move(factory), std::move(launcher), std::move(recording_hook), std::move(display_backend),
+        std::move(observer)) {}
 
 DroneTrackerNode::DroneTrackerNode(cpu_affinity::Transition transition, const rclcpp::NodeOptions &options,
     std::unique_ptr<PlatformFactory> factory, std::function<std::thread(std::function<void()>)> launcher,
-    std::function<void(const char *)> recording_hook, std::unique_ptr<osd::DisplayBackend> display_backend)
+    std::function<void(const char *)> recording_hook, std::unique_ptr<osd::DisplayBackend> display_backend,
+    std::shared_ptr<offline::Observer> observer)
     try : Node("drone_tracker_node", options), recording_hook_{std::move(recording_hook)},
-        launcher_{std::move(launcher)} {
+        launcher_{std::move(launcher)}, observer_{std::move(observer)} {
     if (!launcher_) {
         launcher_ = [](std::function<void()> work) { return std::thread{std::move(work)}; };
     }
     declare_parameters();
-    setupDisplay(std::move(display_backend));
+    const auto execution_mode{get_parameter("execution.mode").as_string()};
+    if (execution_mode != "Online" && execution_mode != "Offline") {
+        throw std::invalid_argument("execution.mode must be Online or Offline");
+    }
+    if (execution_mode == "Online") { setupDisplay(std::move(display_backend)); }
     setupRos();
     cpu_affinity::initializeControl();
     if (!factory) { factory = CreatePlatformFactory(); }
@@ -184,7 +190,32 @@ DroneTrackerNode::~DroneTrackerNode() {
     diagnostic_timer_.reset();
     if (diagnostic_client_ && !diagnostic_client_->finish()) {
         RCLCPP_WARN(get_logger(), "Diagnostics finalization incomplete after bounded wait");
+        if (observer_ && observer_->failure) { observer_->failure("Diagnostic finalization incomplete"); }
     }
+#endif
+}
+
+bool DroneTrackerNode::diagnosticsReady(std::uint32_t worker_pid) const noexcept {
+#ifdef DRONE_TRACKER_RK3576
+    const auto *region{diagnostic_client_ ? diagnostic_client_->region() : nullptr};
+    if (!region || region->version != diagnostics::FORMAT_VERSION
+        || region->consumer_pid.load() != worker_pid || region->error.load()) { return false; }
+    for (const auto &producer : region->producers) {
+        if (producer.position.dropped.load()) { return false; }
+    }
+    return true;
+#else
+    (void)worker_pid;
+    return false;
+#endif
+}
+
+std::uint64_t DroneTrackerNode::diagnosticRunId() const noexcept {
+#ifdef DRONE_TRACKER_RK3576
+    const auto *region{diagnostic_client_ ? diagnostic_client_->region() : nullptr};
+    return region ? region->run_id : 0;
+#else
+    return 0;
 #endif
 }
 
@@ -911,7 +942,8 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
 #ifdef DRONE_TRACKER_RK3576
     const bool shorthand{video_source.rfind("video", 0) == 0 && video_source.size() > 5
         && std::all_of(video_source.begin() + 5, video_source.end(), [](char c) { return c >= '0' && c <= '9'; })};
-    const bool is_camera{shorthand || video_source.rfind("/dev/", 0) == 0};
+    const bool is_camera{get_parameter("execution.mode").as_string() != "Offline"
+        && (shorthand || video_source.rfind("/dev/", 0) == 0)};
 #else
     const bool is_camera = (video_source.substr(0, 5) == "video" && video_source.length() == 6);
 #endif
@@ -949,7 +981,8 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
     FrameSourceConfig source_config{};
     source_config.type = is_camera ? FrameSourceType::Camera : FrameSourceType::Video;
     auto &recording{source_config.camera_recording};
-    recording.enabled = get_parameter("recording.enabled").as_bool();
+    recording.enabled = get_parameter("execution.mode").as_string() != "Offline"
+        && get_parameter("recording.enabled").as_bool();
 #ifndef DRONE_TRACKER_RK3576
     if (recording.enabled) { throw std::invalid_argument("Independent recording requires RK3576 SC233HGS"); }
 #endif
@@ -1182,7 +1215,7 @@ void DroneTrackerNode::setupRos() {
     tracker_state_pub_ = this->create_publisher<std_msgs::msg::Int8>(
         TOPIC_TRACKER_STATE, 10);
 
-    status_publisher_ = std::make_unique<StatusPublisher>(*this, 2);
+    status_publisher_ = std::make_unique<StatusPublisher>(*this, 2, observer_);
     
     trigger_sub_ = this->create_subscription<std_msgs::msg::Header>(
         TOPIC_TRACKER_TRIGGER, rclcpp::QoS(rclcpp::KeepLast(1)).best_effort(),
@@ -1216,10 +1249,13 @@ void DroneTrackerNode::setupRos() {
                 stop();
 #endif
             }
+            if (observer_ && observer_->input) {
+                observer_->input("/fpv/tracker_trigger", rclcpp::Time(msg->stamp).nanoseconds());
+            }
         }
     );
 #ifdef DRONE_TRACKER_RK3576
-    if (get_parameter("need_save").as_bool()) {
+    if (get_parameter("execution.mode").as_string() != "Offline" && get_parameter("need_save").as_bool()) {
         try {
             if (!bag_config_error_.empty()) { throw std::invalid_argument(bag_config_error_); }
             recording_manager_ = std::make_unique<recording::RecordingManager>(*this, recording::readConfig(*this),
@@ -1251,6 +1287,7 @@ void DroneTrackerNode::worker() {
         }
     } catch (const std::exception &error) {
         failed = true;
+        if (observer_ && observer_->failure) { observer_->failure(error.what()); }
         RCLCPP_ERROR(get_logger(), "Round failed: %s", error.what());
         if (osd_presenter_) { osd_presenter_->endRound(osd_round_, osd::DisplayStatus::InputFailure); }
     }
@@ -1581,7 +1618,7 @@ void DroneTrackerNode::processFrames() {
                     it != state_text_map.end() ? it->second : "Unknown", true);
                 auto msg = std::make_unique<std_msgs::msg::Int8>();
                 msg->data = tracker_state_int;
-                tracker_state_pub_->publish(std::move(msg));
+                offline::publish(observer_, tracker_state_pub_, *msg);
                 RCLCPP_INFO(get_logger(), "Tracker state published round=%lu value=%d",
                     static_cast<unsigned long>(osd_round_), static_cast<int>(tracker_state_int));
                 last_tracker_state = tracker_state_int;
@@ -1666,7 +1703,7 @@ void DroneTrackerNode::processFrames() {
                 record(img_msg, TOPIC_TRACKER_IMAGE, rclcpp::Time(frame_ts*1000),
                     sizeof(sensor_msgs::msg::Image) + img_msg->data.size());
 #endif
-                image_pub_->publish(*img_msg);
+                offline::publish(observer_, image_pub_, *img_msg);
             }
 
             elapsed = this->now() - start_time;
@@ -1745,9 +1782,26 @@ void DroneTrackerNode::publishObservations(const cv::Rect2d *box, std::int64_t s
         }
         value.type = control ? (is_los ? diagnostics::Type::ControlLosEnd : diagnostics::Type::ControlBboxEnd)
             : (is_los ? diagnostics::Type::LosPublishEnd : diagnostics::Type::PublishEnd);
-        value.duration_ns = diagnostics::monotonicNs() - start;
+        const auto end{diagnostics::monotonicNs()};
+        value.duration_ns = end - start;
         value.values[6] = now().nanoseconds();
         emit(value);
+        const bool success{(value.flags & diagnostics::Complete) != 0};
+        auto captured{value};
+        if (diagnostic_client_ && diagnostic_client_->region()) {
+            captured.run_id = diagnostic_client_->region()->run_id;
+            captured.round_id = diagnostic_client_->region()->round_id.load();
+        }
+        if (!control) {
+            captured.update_id = diagnostics::current_update;
+            captured.tracker_frame_id = diagnostics::current_tracker_frame;
+            captured.request_id = diagnostics::current_request;
+        }
+        if (is_los) {
+            offline::capture(observer_, *los, los_pub_->get_topic_name(), start, end, success, captured, control, stamp_ns);
+        } else {
+            offline::capture(observer_, *bbox, detection_pub_->get_topic_name(), start, end, success, captured, control, stamp_ns);
+        }
     }};
     publish(false);
     publish(true);
@@ -1804,12 +1858,14 @@ void DroneTrackerNode::imu_callback(const sensor_msgs::msg::Imu::SharedPtr msg)
         gimbal_history_.push(ts_us, R);
 #endif
     }
+    if (observer_ && observer_->input) { observer_->input(TOPIC_GIMBAL, ts_us * 1000); }
 #ifndef DRONE_TRACKER_RK3576
     record(msg, TOPIC_GIMBAL, rclcpp::Time(msg->header.stamp));
 #endif
 }
 
-StatusPublisher::StatusPublisher(rclcpp::Node &node, int hz)
+StatusPublisher::StatusPublisher(rclcpp::Node &node, int hz, std::shared_ptr<offline::Observer> observer)
+    : observer_{std::move(observer)}
 {
     status_pub_ = node.create_publisher<mavros_msgs::msg::StatusText>(
         "/mavros/statustext/send", 10);
@@ -1835,7 +1891,7 @@ StatusPublisher::StatusPublisher(rclcpp::Node &node, int hz)
             msg->header.stamp = rclcpp::Clock().now();
             msg->severity = severity; // mavros_msgs::msg::StatusText::WARNING;
             msg->text= status;
-            status_pub_->publish(std::move(msg));
+            offline::publish(observer_, status_pub_, *msg);
         }
     });
 }

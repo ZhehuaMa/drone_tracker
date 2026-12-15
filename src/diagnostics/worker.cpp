@@ -237,6 +237,7 @@ int main(int argc, char **argv) {
     }
     std::string endpoint{"/run/drone_tracker/diagnostics.sock"};
     StorageConfig config{};
+    int owner_pid{-1}, owner_pidfd{-1};
     try {
         for (int index{1}; index < argc; ++index) {
             const std::string option{argv[index]};
@@ -256,6 +257,9 @@ int main(int argc, char **argv) {
                 config.total_bytes = std::stoull(value);
             } else if (option == "--segment-bytes") {
                 config.segment_bytes = std::stoull(value);
+            } else if (option == "--owner-pid") {
+                owner_pid = std::stoi(value);
+                if (owner_pid <= 0) { throw std::invalid_argument("owner PID must be positive"); }
             } else {
                 throw std::runtime_error{"未知参数"};
             }
@@ -265,6 +269,10 @@ int main(int argc, char **argv) {
         }
         ::signal(SIGINT, stop);
         ::signal(SIGTERM, stop);
+        if (owner_pid > 0) {
+            owner_pidfd = static_cast<int>(::syscall(SYS_pidfd_open, owner_pid, 0));
+            if (owner_pidfd < 0) { throw std::runtime_error("Cannot monitor diagnostic process owner"); }
+        }
         const std::string lock_path{endpoint + ".lock"};
         const int ownership{::open(lock_path.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600)};
         if (ownership < 0 || ::flock(ownership, LOCK_EX | LOCK_NB) != 0) {
@@ -291,6 +299,10 @@ int main(int argc, char **argv) {
         while (!stopping) {
             pollfd ready{listener, POLLIN, 0};
             ::poll(&ready, 1, 10);
+            if (owner_pidfd >= 0) {
+                pollfd owner{owner_pidfd, POLLIN, 0};
+                if (::poll(&owner, 1, 0) > 0 && owner.revents) { stopping = 1; }
+            }
             if (ready.revents & POLLIN) {
                 auto slot{std::find_if(sessions.begin(), sessions.end(), [](const auto &session) { return !session; })};
                 auto accepted{acceptSession(listener, config, slot == sessions.end())};
@@ -336,6 +348,7 @@ int main(int argc, char **argv) {
         ::close(listener);
         ::unlink(endpoint.c_str());
         ::close(ownership);
+        if (owner_pidfd >= 0) { ::close(owner_pidfd); }
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

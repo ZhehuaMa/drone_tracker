@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Offline run manifest version 1",
+  "description": "Identity and clock authority for one execution. Preparing or incomplete records may lack a clock; completion.json is the final completeness authority.",
+  "type": "object",
+  "required": ["schema_version", "state", "program_sha256", "source_revision"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "state": {"enum": ["preparing", "running", "final"]},
+    "program_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source_revision": {"type": "string"},
+    "diagnostic_run_id": {"type": "integer", "minimum": 1},
+    "models": {"type": "object", "description": "Actual loaded model paths and SHA-256 values from the shared tracker fields."},
+    "video": {"type": "object", "description": "Source hash, exact dimensions, frame inventory, rational time base and verified ending_ns relative to S0."},
+    "clock": {
+      "type": "object",
+      "required": ["source_origin_ns", "epoch_origin_ns", "monotonic_origin_ns", "sample_uncertainty_ns"],
+      "description": "Integer nanoseconds: original S0, paired system E0 and monotonic M0; r=s-S0, replay=E0+r, deadline=M0+r."
+    }
+  }
+}

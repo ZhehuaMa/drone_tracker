@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Offline completion version 1",
+  "description": "Written after producers and recordings close. A missing record, false completeness, timeout or unconfirmed release is incomplete evidence.",
+  "type": "object",
+  "required": ["schema_version", "complete", "state", "reason", "exit_code"],
+  "properties": {
+    "schema_version": {"const": 1}, "complete": {"type": "boolean"},
+    "state": {"enum": ["complete", "incomplete", "cancelled"]}, "reason": {"type": "string"},
+    "exit_code": {"enum": [0, 1, 2, 130]},
+    "diagnostic_wait_status": {"type": "integer", "description": "Actual POSIX wait status, including signal termination."},
+    "outputs": {"type": "object", "description": "Per-topic offered, accepted, written, unwritten and closed-bag readback counts, including in-flight work."},
+    "diagnostics": {"type": "object", "description": "Owned current-run raw storage health and completion evidence."},
+    "file_sha256": {"type": "object", "description": "Closed immutable file inventory excluding this completion file."}
+  }
+}

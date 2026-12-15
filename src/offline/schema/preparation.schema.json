@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Offline preparation version 1",
+  "type": "object",
+  "required": ["schema_version", "complete", "begin_ns", "end_ns"],
+  "properties": {
+    "schema_version": {"const": 1}, "complete": {"type": "boolean"},
+    "begin_ns": {"type": "integer", "description": "Monotonic preparation start in nanoseconds."},
+    "end_ns": {"type": "integer", "description": "Monotonic preparation completion in nanoseconds."},
+    "cached_frames": {"type": "integer", "minimum": 0},
+    "cached_bytes": {"type": "integer", "minimum": 0, "description": "All retained luminance pixels; no truncation or playback decoder."},
+    "resident_bytes": {"type": "integer"}, "peak_resident_bytes": {"type": "integer"},
+    "available_memory_before_bytes": {"type": "integer"},
+    "decoder_eof_verified": {"type": "boolean"},
+    "reason": {"type": "string", "description": "Preparation failure preserves incomplete evidence and permits no timed supply."}
+  }
+}

@@ -10,6 +10,7 @@ Use the root README for setup and a minimal run. This index links to detailed gu
 |---|---|
 | [Image and build guide](../dockerfiles/README.amd64.md) | Compiler image setup, ARM64 output, test environments, caches, and packaging inputs |
 | [Session topic recording](operations/RK3576_SESSION_RECORDING.md) | Fixed catalog, source timestamps, bounded admission, sampling and storage |
+| [Offline execution](operations/RK3576_OFFLINE.md) | Shared configuration, complete cache, timed ROS replay, output capture, and cleanup |
 | [Parameter templates](../parameters/README.md) | Camera/video configuration and startup settings |
 | [Platform guide](../src/platform/README.md) | Model integration, input lifecycles, standalone tools, and ROS observations |
 | [HDMI display guide](operations/RK3576_HDMI_OSD.md) | Display setup, telemetry, renderers, timing, and rollback |
@@ -25,6 +26,7 @@ Use the root README for setup and a minimal run. This index links to detailed gu
 
 ## Testing and measurement
 
+- [Offline evaluation](testing/offline-evaluation.md): one immutable run, publication latency, label populations, and prediction interpolation.
 - [Tracking regression tools](../tests/tracking_regression/README.md): configure, prepare, run, freeze references, and compare candidate results.
 - [Regression metrics](testing/tracking-regression/metrics.md): formulas, sample windows, unavailable results, and comparison rules.
 - [Regression diagnostic contract](testing/tracking-regression/diagnostic_contract.md): event formats, identity matching, observation fields, and CPU evidence.

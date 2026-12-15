@@ -36,11 +36,15 @@
 #include "platform/cpu_affinity.h"
 #include "osd/presenter.h"
 #include "osd/ros_telemetry.h"
+#include "offline/observer.h"
+#ifdef DRONE_TRACKER_RK3576
+#include "offline/config.h"
+#endif
 
 class StatusPublisher
 {
 public:
-    StatusPublisher(rclcpp::Node &node, int hz=1);
+    StatusPublisher(rclcpp::Node &node, int hz=1, std::shared_ptr<offline::Observer> observer = {});
     ~StatusPublisher();
     bool publish(uint8_t severity, int count,const std::string& text, bool force=false);
 private:
@@ -49,6 +53,7 @@ private:
     std::mutex status_mtx_;
     std::queue<std::tuple<uint8_t, int, std::string>> status_queue_;
     int status_counter_ = -1;
+    std::shared_ptr<offline::Observer> observer_{};
 };
 class DroneTrackerNode : public rclcpp::Node
 {
@@ -57,7 +62,8 @@ public:
         std::unique_ptr<PlatformFactory> factory = {},
         std::function<std::thread(std::function<void()>)> launcher = {},
         std::function<void(const char *)> recording_hook = {},
-        std::unique_ptr<osd::DisplayBackend> display_backend = {});
+        std::unique_ptr<osd::DisplayBackend> display_backend = {},
+        std::shared_ptr<offline::Observer> observer = {});
     ~DroneTrackerNode();
 
     /** @brief Later endpoint creation uses the same transport boundary as startup. */
@@ -90,14 +96,26 @@ public:
     void shutdown() noexcept;
     bool serviceFailed() const noexcept { return service_failed_.load(); }
     std::string serviceFailure() const;
+    /** @brief Offline can acknowledge the owned diagnostic handshake before releasing inputs. */
+    bool diagnosticsReady(std::uint32_t worker_pid) const noexcept;
+    std::uint64_t diagnosticRunId() const noexcept;
+    /** @brief Actual resolved calibration and its supplied/derived provenance, for execution evidence. */
+    std::vector<std::pair<std::string, std::string>> intrinsicsMetadata() const;
 
 private:
     friend struct DroneTrackerNodeTestAccess;
     DroneTrackerNode(cpu_affinity::Transition transition, const rclcpp::NodeOptions &options,
         std::unique_ptr<PlatformFactory> factory, std::function<std::thread(std::function<void()>)> launcher,
-        std::function<void(const char *)> recording_hook, std::unique_ptr<osd::DisplayBackend> display_backend);
+        std::function<void(const char *)> recording_hook, std::unique_ptr<osd::DisplayBackend> display_backend,
+        std::shared_ptr<offline::Observer> observer);
+    std::shared_ptr<offline::Observer> observer_{};
     void setupRos();
     void declare_parameters() {
+#ifdef DRONE_TRACKER_RK3576
+        offline::declareParameters(*this);
+#else
+        declare_parameter<std::string>("execution.mode", "Online");
+#endif
         const auto &overrides{get_node_parameters_interface()->get_parameter_overrides()};
         for (const char *name : {"camera.cx", "camera.cy"}) {
             if (overrides.count(name)) {
@@ -196,7 +214,6 @@ private:
     }
 
     void setup(PlatformFactory &factory);
-    std::vector<std::pair<std::string, std::string>> intrinsicsMetadata() const;
     void setupDisplay(std::unique_ptr<osd::DisplayBackend> backend);
     std::unique_ptr<osd::OsdPresenter> osd_presenter_{};
     std::unique_ptr<osd::OsdTelemetryAdapter> osd_telemetry_{};

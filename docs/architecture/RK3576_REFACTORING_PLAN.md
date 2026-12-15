@@ -15,6 +15,7 @@ This document describes the current architecture and remaining work. Main specif
 | Boundary | Responsibility | Implementation |
 |---|---|---|
 | ROS orchestration | Parameters, input selection, tracking rounds, observations, recording sessions | `src/drone_tracker_node.*`, `src/drone_tracker_main.cpp` |
+| Offline execution and evaluation | Complete immutable video preparation, typed ROS replay, source capture, saved-run metrics | `src/offline/`, `tools/offline/` |
 | Public algorithm | Detection scheduling, tracking, history replay, arbitration, box decoding, center fusion and rotation compensation | `src/hybrid_tracker/` |
 | Public frame and platform interfaces | Shared read-only images, frame-source operations, component creation and compatibility checks | `src/frame/`, public headers under `src/platform/` |
 | Jetson backend | TensorRT inference, VPI/CUDA preprocessing and device resources | `src/platform/jetson/`, Jetson model/preprocessing adapters |
@@ -25,6 +26,16 @@ This document describes the current architecture and remaining work. Main specif
 V4L2 is the Linux camera interface. MJPEG stores each video frame as an independent JPEG image. DRM/KMS controls display planes, RGA performs display image operations, and MPP provides hardware video encoding. The current software video source does not use hardware decoding. RGA display support does not imply RGA preprocessing for inference.
 
 Keep SDK types, native handles, memory synchronization, and device ownership inside platform implementations. Public interfaces describe the requested operation and its result. Public algorithms may depend on portable configuration and diagnostic support, but must not acquire a reverse dependency on the hardware backend.
+
+[Offline execution](../operations/RK3576_OFFLINE.md) selects its input/evidence
+wiring before hardware initialization and reuses the production ROS node and
+model factory. One independent supplier feeds retained RK3576 Gray8 frames and
+typed ROS publishers. Production callbacks remain the input boundary. Optional
+publication observers retain actual payloads and independent per-topic call
+results; a bounded asynchronous sink owns disk writes. The single-run evaluator
+has no hardware SDK or regression-suite dependency. The
+[ownership table](../../src/offline/README.md) covers startup, rounds, EOF,
+partial initialization, and final release.
 
 ## Frames, creation and shutdown
 

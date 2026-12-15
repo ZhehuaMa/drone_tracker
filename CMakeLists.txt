@@ -134,6 +134,11 @@ if(DRONE_TRACKER_BUILD_OSD)
     target_compile_definitions(drone_tracker_ros PRIVATE DRONE_TRACKER_HAS_OSD)
     target_link_libraries(drone_tracker_ros drone_osd_rk3576)
 endif()
+if(DRONE_TRACKER_PLATFORM STREQUAL "rk3576")
+    add_subdirectory(src/offline)
+    target_link_libraries(drone_tracker_ros drone_offline_config)
+    target_link_libraries(drone_tracker_node drone_offline)
+endif()
 
 install(TARGETS
   drone_tracker_node

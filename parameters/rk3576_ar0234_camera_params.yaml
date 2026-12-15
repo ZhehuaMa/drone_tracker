@@ -3,6 +3,7 @@
 # v4l2-ctl --list-devices and media-ctl -p to verify device topology, sensor and format.
 drone_tracker_node:
   ros__parameters:
+    execution.mode: Online  # Set Offline with recorded inputs and diagnostics.mode: basic.
     diagnostics:
       mode: "off"
       socket: /run/drone_tracker/diagnostics.sock

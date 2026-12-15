@@ -4,6 +4,15 @@
 
 This directory contains ROS parameter templates. Copy a template into your own configuration before filling model paths, input-image calibration, and the actual camera topology.
 
+`execution.mode` defaults to `Online`. Set it to `Offline` in the same parameter
+file to run recorded inputs. Shared `tracker.*` model paths, camera geometry,
+`publish_prediction`, `los.rate_filter_tau`, and `visualized_result` remain authoritative.
+Set `diagnostics.mode` to `basic` or `detail` and provide the `offline.*` fields
+shown in the [Offline guide](../docs/operations/RK3576_OFFLINE.md). Relative Offline
+paths use the parameter file's directory. Dormant Offline paths are ignored in
+Online. Mandatory unsampled Offline output capture is independent of `need_save`
+and `bag.*` sampling. Hardware capture/display/encoding settings are inactive.
+
 RK3576 templates include the complete startup `bag.*` profile. `need_save` controls
 ON/OFF message sessions; `recording.*` independently controls original-camera
 video. `bag.topics.<id>.name` selects a fixed typed input. Zero `max_hz` retains

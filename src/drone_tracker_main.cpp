@@ -5,6 +5,10 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#ifdef DRONE_TRACKER_RK3576
+#include "offline/config.h"
+#include <unistd.h>
+#endif
 
 int main(int argc, char *argv[]) {
 #ifdef DRONE_TRACKER_RK3576
@@ -30,6 +34,39 @@ int main(int argc, char *argv[]) {
     try {
         cpu_affinity::apply(cpu_affinity::Role::RosTransport);
         rclcpp::init(argc, argv);
+#ifdef DRONE_TRACKER_RK3576
+        {
+            auto selection{std::make_shared<rclcpp::Node>("drone_tracker_node")};
+            try { offline::declareParameters(*selection); }
+            catch (const std::exception &error) {
+                std::cerr << "Execution configuration: " << error.what() << '\n';
+                rclcpp::shutdown(); return 2;
+            }
+            const auto mode{selection->get_parameter("execution.mode").as_string()};
+            if (mode != "Online" && mode != "Offline") {
+                std::cerr << "execution.mode must be Online or Offline\n";
+                rclcpp::shutdown(); return 2;
+            }
+            if (mode == "Offline") {
+                offline::Config config{};
+                try { config = offline::readConfig(*selection, argc, argv); }
+                catch (const std::exception &error) {
+                    std::cerr << "Offline configuration: " << error.what() << '\n';
+                    rclcpp::shutdown(); return 2;
+                }
+                selection.reset();
+                rclcpp::shutdown();
+                // Each execution owns an isolated ROS domain. Conflicts are still checked after discovery.
+                const auto domain{std::to_string(1 + (::getpid() % 200))};
+                ::setenv("ROS_DOMAIN_ID", domain.c_str(), 1);
+                ::setenv("ROS_LOCALHOST_ONLY", "1", 1);
+                rclcpp::init(argc, argv);
+                const int status{offline::run(config)};
+                rclcpp::shutdown();
+                return status;
+            }
+        }
+#endif
         auto node{std::make_shared<DroneTrackerNode>()};
         cpu_affinity::initializeControl();
         node->startService();

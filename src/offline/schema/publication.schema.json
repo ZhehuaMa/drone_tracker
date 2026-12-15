@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One Offline authoritative publication attempt version 1",
+  "type": "object",
+  "required": ["schema_version", "attempt_id", "topic", "type", "start_ns", "end_ns", "success", "control", "accepted", "written", "payload_bytes"],
+  "properties": {
+    "schema_version": {"const": 1}, "attempt_id": {"type": "integer", "minimum": 1},
+    "topic": {"type": "string"}, "type": {"type": "string"},
+    "start_ns": {"type": "integer", "description": "Actual publication call start, monotonic nanoseconds."},
+    "end_ns": {"type": "integer", "description": "Actual independent per-topic call completion; latency endpoint only on success."},
+    "success": {"type": "boolean"}, "control": {"type": "boolean"},
+    "run_id": {"type": "integer"}, "round_id": {"type": "integer"},
+    "capture_id": {"type": "integer"}, "update_id": {"type": "integer"},
+    "request_id": {"type": "integer"}, "observation_id": {"type": "integer"},
+    "reference_ns": {"type": "integer", "description": "Rebased observation reference; separate from image time and publication completion."},
+    "observation": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+    "accepted": {"type": "boolean"}, "written": {"type": "boolean"},
+    "bag_message_index": {"type": "integer", "description": "One-based index into closed output bag messages, including failed-attempt payloads."},
+    "payload_bytes": {"type": "integer"}, "payload_sha256": {"type": "string"}
+  }
+}

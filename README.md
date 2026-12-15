@@ -6,6 +6,11 @@ The `rk3576` branch supports RK3576 camera capture, local MJPEG video, HDMI disp
 
 Start with the [documentation index](docs/README.md) for architecture, operating guides, testing, and dated reports.
 
+[Offline mode](docs/operations/RK3576_OFFLINE.md) runs fully cached recordings and
+recorded sensor messages through the same production pipeline and shared model
+parameters. Its [single-run evaluator](docs/testing/offline-evaluation.md) calculates
+publication timing and optional label scores later without models or NPU access.
+
 ## Setup and build
 
 For the supported RK3576 build workflow, prepare:

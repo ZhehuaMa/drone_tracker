@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One Offline replay event version 1",
+  "description": "Actual source attempts are distinct from ROS delivery and processing. Missing timed rows indicate unsupplied inputs; dispositions and diagnostics reconcile terminal frame outcomes.",
+  "type": "object",
+  "required": ["schema_version", "kind", "attempt_ns"],
+  "properties": {
+    "schema_version": {"const": 1}, "kind": {"enum": ["frame", "message", "initial_snapshot"]},
+    "frame_id": {"type": "integer"}, "topic": {"type": "string"},
+    "bag_index": {"type": "integer"}, "message_index": {"type": "integer"},
+    "original_ns": {"type": "integer"}, "bag_time_ns": {"type": "integer", "description": "Separate original bag indexing time; never used as publication completion."},
+    "rebased_ns": {"type": "integer"},
+    "planned_ns": {"type": "integer", "description": "Frozen monotonic deadline M0+r."},
+    "attempt_ns": {"type": "integer", "description": "Actual monotonic supply attempt."},
+    "completion_ns": {"type": "integer"}, "lateness_ns": {"type": "integer"},
+    "enqueued": {"type": "boolean"}, "delivery": {"const": "attempted"}
+  }
+}
