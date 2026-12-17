@@ -1,6 +1,6 @@
 # drone_tracker repository instructions
 
-Before development or builds, read [AGENTS.local.md](AGENTS.local.md) if present and check parent directories for additional `AGENTS.local.md` files.
+Before development or builds, read [AGENTS.local.md](AGENTS.local.md) if present.
 
 ## Branches and OpenSpec
 
