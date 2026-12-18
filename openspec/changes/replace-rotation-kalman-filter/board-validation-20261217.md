@@ -77,7 +77,7 @@ The candidate was staged in `/home/hzhy/rrkf-5-3-20261217/` on the board. Follow
 deployment guide for candidate camera/HDMI checks, the production release, CPU policy, and
 system RKNN library were not modified. `drone-tracker.service` and
 `drone-tracker-diagnostics.service` were stopped for the run and started again afterwards.
-The interceptor service kept running on the default ROS domain; the workload used an
+The separate `drone-interceptor.service` kept running on the default ROS domain; the workload used an
 isolated random ROS domain with `ROS_LOCALHOST_ONLY=1`.
 
 The driver was `src/recording/tests/board_workload.py`, copied to the staging area with
@@ -163,7 +163,7 @@ configuration, CPU policy, and system `librknnrt.so` checksums are unchanged.
   Live valid-box geometry was not exercised on this board. Valid-box behavior is covered by
   the tracking and ROS tests in task 5.1 and by the matched replays in task 5.2.
 - The workload used fixture publishers for the recording catalog in an isolated ROS domain.
-  It was not a flight test, and no aircraft or interceptor commands were involved.
+  The test exercised the tracker and its recorder on the bench. The workload issued no commands to the aircraft or to the separate board service.
 - NPU device-memory usage was not measured separately from process RSS.
 - The four FFmpeg-dependent container tests listed above were not rerun on the board.
 - The project and build image provide no clang-tidy configuration or binary, so the guard

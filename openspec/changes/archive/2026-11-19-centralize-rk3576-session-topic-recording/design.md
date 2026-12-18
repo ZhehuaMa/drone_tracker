@@ -2,7 +2,7 @@
 
 ## Context
 
-The current recording omits application messages needed to explain a flight session. The intended result is one recorder that saves the known bridge, tracker, and interceptor interfaces during ON/OFF rounds, while deliberately limiting selected telemetry and image samples. See [proposal.md](proposal.md) for the user-visible motivation.
+The current recording omits application messages needed to explain a flight session. One recorder saves the configured bridge, tracker, and external mission messages during ON/OFF rounds. It limits selected telemetry and image samples. See [proposal.md](proposal.md) for the user-visible motivation.
 
 The inspected baseline is `drone_tracker` rk3576 revision `e17c43e`, with interface evidence from `apm_bridge` `31b00e8`, `drone_interceptor` `73c605c`, and shared `quadrotor_msgs` `bc8bf6c`. These are source-review identities, not a hardware acceptance claim.
 
@@ -15,7 +15,7 @@ At this baseline:
 - `publishObservations()` offers bbox and LOS together before two separate ROS publish calls. `submitPair()` admits both messages or neither. OFF offers a final invalid pair before sealing. A pair already constructed for publication is evidence even when one subsequent ROS publish fails.
 - The current bag topic list is gimbal, odometry, body IMU, bbox, and LOS. Its specifications exclude debug images for every value of `visualized_result`. This change explicitly supersedes that exclusion in the two affected deltas.
 - `src/drone_tracker_main.cpp` runs tracker control in a single ROS executor. An executor is the scheduler that invokes ROS callbacks. CPU-affinity helpers distinguish ROS transport creation from control and provide an existing recording role.
-- The bridge publishes retained `/fpv/gimbal_mode` strings. The retained-delivery setting, called `transient_local` in ROS, lets a late subscriber receive the publisher's last saved value. Its other sensor and event interfaces and the interceptor's configurable topic names define the fixed catalog.
+- The bridge publishes retained `/fpv/gimbal_mode` strings. The retained-delivery setting, called `transient_local` in ROS, lets a late subscriber receive the publisher's last saved value. The fixed catalog also covers other bridge sensor and event topics and configurable topics from the external mission application.
 
 ## Goals / Non-Goals
 
@@ -123,7 +123,7 @@ EOF, round-ending input/tracking failures, and normal service termination use th
 
 **Rejected alternative.** Startup-to-shutdown recording was rejected by the user. A post-OFF grace window changes the interval and is unnecessary here.
 
-**Consequence.** Only the retained-mode snapshot is recorded from cached idle state. Ordinary pre-ON and post-seal messages are not saved. An interceptor's stop response arriving after OFF sealing is outside the session. Callback entry defines recorder receipt; a delayed message with an older valid source stamp can still be recorded inside an active receipt interval.
+**Consequence.** Only the retained-mode snapshot is recorded from cached idle state. Ordinary pre-ON and post-seal messages are not saved. A stop response from the external mission status publisher falls outside the session when it arrives after OFF sealing. Callback entry defines recorder receipt; a delayed message with an older valid source stamp can still be recorded inside an active receipt interval.
 
 Use existing phase names where possible: `disabled`, `opening`, `recording`, `complete`, `incomplete`, and `failed`, with explicit idle/closing management state and a `storage_limited` terminal result. Writer errors take precedence over policy-complete closure. A resource or configuration failure before a session is reported as recorder unavailable.
 
@@ -137,7 +137,7 @@ Resolve names using the existing node namespace and remapping interfaces. Freeze
 
 For direct bbox/LOS and trigger entries, use the actual resolved business endpoint names. A configured name must match that endpoint after remapping; it cannot silently relabel a directly supplied message as a different topic. Replace hardcoded pair topic names in writer admission with the checked catalog descriptors.
 
-Share the selected topic-name values with the launch/deployment inputs for other modules. In particular, packaged interceptor YAML uses `/fpv/mission_start`; its bare constructor uses `/fpv/mission_launch`. Bridge launch remaps private control interfaces to `/fpv/*`. The recorder cannot infer another process's private configuration without discovery, so the configured profile and release report are the authority.
+Share the selected topic-name values with the launch/deployment inputs for other modules. The packaged `drone_interceptor` profile uses `/fpv/mission_start`, and the external node defaults to `/fpv/mission_launch`. Bridge launch remaps private control interfaces to `/fpv/*`. The recorder cannot infer another process's private configuration without discovery, so the configured profile and release report are the authority.
 
 QoS means ROS delivery reliability, retained-state behavior, and queue depth. Configure it from the known interface contract:
 
@@ -290,6 +290,6 @@ For the CPU 2 refinement, add focused policy/parser, thread-readiness/failure, p
 1. Implement against these deltas without changing durable main specifications until the normal synchronization/archive step. Preserve the old recorder binary and its source/configuration identity for comparison.
 2. Build the RK3576 target with the real shared-message package, verify all recorder libraries in the release, and run policy, transport, lifecycle, and readback tests. Leave Jetson behavior unchanged.
 3. Run the identified production-board comparisons and retain evidence outside disposable build caches. Tune only explicitly configurable recording policies if needed; preserve protected events and paired observation semantics.
-4. Package the selected configuration, including names consistent with the bridge and interceptor launch profiles. Include the standard CPU 2 topic-recording policy, or validate an explicitly selected custom policy under decision 11. Keep debug-image publication off in the ordinary production profile. Review the separate video/bag quotas and actual filesystem capacity.
+4. Package the selected configuration, including topic names that match the bridge and external mission application launch profiles. Include the standard CPU 2 topic-recording policy, or validate an explicitly selected custom policy under decision 11. Keep debug-image publication off in the ordinary production profile. Review the separate video/bag quotas and actual filesystem capacity.
 5. Deploy only through the normal separately authorized deployment workflow. Verify one ON/OFF bag, its catalog/summary, and its split-file readback before operational use.
 6. If rollback is required, stop the service safely and restore the prior binary and matching configuration. Do not delete or overwrite recordings from either version. Disabling `need_save` after restart can isolate recording while other investigation continues.

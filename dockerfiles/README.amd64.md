@@ -8,7 +8,7 @@ The image delivered on 2026-10-15 uses a **local Ubuntu/ROS package snapshot** a
 
 The image separates two uses:
 
-- Native builds produce x86_64 executables. They cover `quadrotor_msgs`, `apm_bridge`, `drone_interceptor`, the portable tracker targets, and the portable `rk_hdmi_osd` core.
+- Native builds produce x86_64 executables for the portable tracker targets and the portable `rk_hdmi_osd` core. The image also supports native builds of sibling ROS packages such as `quadrotor_msgs` and `apm_bridge`.
 - Cross-compilation runs x86_64 compilers that produce ARM64 executables. The target libraries live under `/opt/arm64-sysroot`. They include the real ROS, RKNN Runtime 2.3.2, RGA, and MPP files copied from the existing ARM64 image. The compiler never treats those libraries as native x86_64 implementations.
 
 The complete tracker and `osd_bridge` require ARM64 target libraries. Their existing architecture checks remain enabled. The image does not add an x86_64 RKNN Runtime or provide an RK3576 device driver.
@@ -158,7 +158,7 @@ The other standalone tracker entry points are `src/hybrid_tracker` with `DRONE_T
 
 Use `/opt/toolchains/aarch64-humble.cmake` as `CMAKE_TOOLCHAIN_FILE`. A toolchain is a CMake configuration that selects the ARM64 compiler, target headers, and target libraries. Do not set `CMAKE_SYSTEM_PROCESSOR` alone: that would bypass an architecture check without changing the compiler.
 
-Use separate build and install directories for native and ARM64 output. Build `quadrotor_msgs` for the same target before its consumers. Clean ARM64 cross-builds of both `apm_bridge` executables and the enabled `drone_interceptor` node were additionally verified on 2026-10-15, including real target-loader dependency resolution. Their exact native/cross recipes are in `../apm_bridge/docs/build-and-test.md` and `../drone_interceptor/docs/DOCKER_BUILD.md` relative to the tracker repository root. Load the native ROS environment so Python code generators run as native processes, then pass the target toolchain to CMake. A cross-build configuration can require additional package-specific paths; retain the configure and linker output as evidence of the selected libraries.
+Use separate build and install directories for native and ARM64 output. Build `quadrotor_msgs` for the same target before its consumers. Clean ARM64 cross-builds of both `apm_bridge` executables were verified on 2026-10-15, including dependency resolution by the target loader. The bridge build instructions are in `../apm_bridge/docs/build-and-test.md` relative to the tracker repository root. Load the native ROS environment so Python code generators run as native processes. Then pass the target toolchain to CMake. A cross-build configuration can require additional package-specific paths. Retain the configure and linker output as evidence of the selected libraries.
 
 The toolchain sets `QEMU_LD_PREFIX` during CMake configuration so ARM subprocesses can find the target loader. When running target programs from a separate shell, set that variable explicitly. Pass target-only library paths through `QEMU_SET_ENV` so native build tools keep their normal library environment. For example:
 

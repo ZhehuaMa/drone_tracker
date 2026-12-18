@@ -41,7 +41,7 @@
 
 ## 板端验收
 
-生产板基线：`HZ-RK3576_WuKong Board`，主机名 `hzhy`，Linux `6.1.141-rt36`。HDMI 已连接，提供 720×480 和 1280×720。原正式发布为 `/opt/drone_tracker/releases/bundle-20260927T070059Z-2281`。开始前 tracker、apm-bridge、drone-interceptor 均 active/running 且 enabled；lightdm inactive/dead。基线日志位于 `/tmp/osd-gps-armed-status-20261016/logs/board-baseline.log`。
+The production baseline used an `HZ-RK3576_WuKong Board` named `hzhy` running Linux `6.1.141-rt36`. HDMI was connected and offered 720×480 and 1280×720. The installed release was `/opt/drone_tracker/releases/bundle-20260927T070059Z-2281`. Before the run, the tracker, `apm-bridge.service`, and `drone-interceptor.service` were active and enabled. LightDM was inactive.The baseline log is `/tmp/osd-gps-armed-status-20261016/logs/board-baseline.log`.
 
 隔离安装目录为 `/home/hzhy/osd-gps-armed-status-20261016/install`。`ldd -r` 无缺失库或未解析符号。系统 `/usr/lib/librknnrt.so` 指纹仍为 `d31fc19c85b85f6091b2bd0f6af9d962d5264a4e410bfb536402ec92bac738e8`。测试使用独立 ROS_DOMAIN_ID=197 且限定本机传输；注入的是明确的合成遥测，不是飞行数据。每个脚本均在 finally 清理私有进程、验证配置及发布链接不变、恢复原 tracker 服务。其他生产服务不停止。
 
@@ -66,7 +66,7 @@
 
 2026-10-16 16:22:18（Asia/Shanghai），正式第一组 legacy 案例运行期间，SSH 连接被远端关闭。随后重连先超时，再返回 `No route to host`。尚无内核或启动记录，不能判断是网络、重启、硬件或程序原因。最后一个完成案例在 16:21:21 结束，板端单调时钟为 353710.470 秒，可供恢复访问后与 uptime 比较；未取得故障前 boot ID。
 
-**当前任务 4.4 保持未完成。** 三组正式性能比较没有完成，也未开始 20 轮及 610 秒持续负载检查。当前无法确认最终服务恢复，不能声称 tracker 或其他服务已恢复。连接中断前，正式 tracker 在测试期间停止，私有测试节点运行；apm-bridge 与 drone-interceptor 保持运行，lightdm 原先 inactive。原正式服务均 enabled，但这不能替代实际状态核验。
+**Task 4.4 remained incomplete.** The three production performance comparisons did not finish. The 20-round and 610-second sustained-load checks had yet to start. Final service restoration was unverified. Before the connection dropped, the production tracker was stopped and the private test node was running. The separate `apm-bridge.service` and `drone-interceptor.service` kept running. LightDM was inactive before the test.Boot-time enablement was recorded separately from the runtime state.
 
 后续首先需要恢复唯一 SSH 目标 `firefly-production` 的访问，检查私有测试进程及脚本，正常停止它们，并恢复原 tracker 服务。核对三个生产服务 active、lightdm 保持原状态、正式发布与配置及系统 Runtime 指纹不变后，再决定是否继续未完成验收。本次未进入独立 OpenSpec verification，也未同步、归档、提交、推送或切换正式发布。
 
@@ -109,7 +109,7 @@
 - 在停止服务前读取温度；运行时约每秒把全部温区与进程资源写入 JSONL，即每行独立 JSON 的日志。每条记录执行 flush 和 fsync，将进程缓冲内容提交给文件系统，减少中断时丢失的证据。
 - 任一温区达到 95°C，或没有可读温度传感器，即提前终止并标记验收未完成。95°C 只是私有测试的提前终止线，明显低于既有 115°C 保护关机点；不修改板端温控、频率或验收性能门槛。
 - 记录私有节点 PID，正常发送 SIGINT 停止，超过原有 30 秒等待则只强制结束本脚本创建的节点。SIGINT、SIGTERM 和 SSH 会话中断可能带来的 SIGHUP 都进入相同清理路径。不扫描或终止无关进程。
-- 节点停止异常后仍尝试恢复 tracker。正式配置与发布链接断言移到恢复之后，避免断言跳过服务恢复。恢复记录核对 tracker、apm-bridge、drone-interceptor、lightdm 的原始状态。成功完成事件只能在整个清理与恢复成功后写出。
+- If the node fails to stop cleanly, still attempt to restore the tracker. Check the production configuration and release link after service restoration so a failed assertion cannot block restoration. The restoration record checks the original tracker, bridge, external mission service, and LightDM states.Write the success event only after cleanup and restoration both finish.
 - 比较分析器读取新增日志；已提前终止的执行不能因目录残留九个旧案例 JSON 而被判通过。中断记录保留，不覆盖历史取证目录。
 
 本地主机 `/home/mzh/miniconda3/bin/python -m unittest -v test_acceptance_safety` 通过 8/8，原始输出见 `evidence/safety-tests.log`。测试覆盖实际子进程忽略 SIGINT 后的超时及强制结束、无关进程保留、95°C 提前终止及落盘、传感器缺失、信号处理、清理失败仍恢复、恢复失败仍检查，以及配置断言不跳过恢复。五个相关 Python 文件通过语法解析。这些检查没有导入板端 ROS、没有访问板端相机或 NPU，也不能替代正式验收。

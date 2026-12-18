@@ -6,7 +6,7 @@ The OpenSpec change `improve-detection-tracking` is implemented. The final ARM64
 
 - Board: `HZ-RK3576_WuKong Board`, ADB serial `5ceb49407502303d`, kernel `6.1.141-rt36`. Only ADB was used.
 - Runtime: system RKNN 2.3.2; RKNPU driver 0.9.8. System Runtime SHA-256 stayed `d31fc19c85b85f6091b2bd0f6af9d962d5264a4e410bfb536402ec92bac738e8`.
-- Scheduling: inherited CPU affinity 0–7; both CPU clusters use the performance governor. Both formal tracker and interceptor services were stopped during each attempt and restored afterward.
+- Scheduling: inherited CPU affinity 0–7; both CPU clusters use the performance governor. The production tracker and the separate `drone-interceptor.service` were stopped during each attempt and restored afterward.
 - Input: frozen `wlcb-1513-loss-recovery`, 1,200 verified Gray8 frames at 1920×1200, original 55–75 second interval. Full measurement window is 20 seconds; core window is [13.5, 17.5) seconds.
 - Models: existing balloon YOLO model and FP16 NanoTrack template backbone, search backbone and head under `/opt/drone_tracker/models`. Exact model/configuration/fixture/library hashes are in each run identity.
 - Diagnostics: basic mode, unchanged box publication, visualization/OSD/recording disabled. The same current diagnostic worker and frozen run-time collection tools were used for both versions.

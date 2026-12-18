@@ -23,7 +23,7 @@ Stopping, waiting, and input failure MUST NOT be rewritten as algorithm TargetLo
 
 ### Requirement: 任务触发覆盖 HUD 跟踪状态文字
 
-The HUD, meaning the text and graphics over the video, SHALL show `ON MISSION` only for a locally observed active interceptor mission with fresh, connected, armed OFFBOARD confirmation. The active-mission event SHALL come from `/fpv/mission_state=true`. Flight confirmation SHALL come from `/mavros/state` with `connected=true`, `armed=true`, and `guided=true`. In this deployment `guided` reports actual OFFBOARD status, including the `OFFBOARD|ANGLE` mode. A `MISSION` trigger alone MUST NOT activate the banner.
+The HUD, meaning the text and graphics over the video, SHALL show `ON MISSION` only for an active mission reported by the external status publisher with fresh, connected, armed OFFBOARD confirmation. The active-mission event SHALL come from `/fpv/mission_state=true`. Flight confirmation SHALL come from `/mavros/state` with `connected=true`, `armed=true`, and `guided=true`. In this deployment `guided` reports actual OFFBOARD status, including the `OFFBOARD|ANGLE` mode. A `MISSION` trigger alone MUST NOT activate the banner.
 
 After an active-mission event, fresh connected and armed status with `guided=false` SHALL leave the display pending until OFFBOARD is first confirmed. Pending means that the normal tracking text remains visible. Once OFFBOARD has been confirmed for that attempt, a received `guided=false` SHALL end that display attempt. A received mission `false`, disarming, disconnection, flight-status expiry, `OFF`, or `DISMISS` SHALL end a pending or active display attempt. Missing flight status before any report SHALL keep a new attempt pending without asserting OFFBOARD.
 
@@ -35,7 +35,7 @@ Tracking-state publication MUST NOT determine the mission banner lifetime. Missi
 - **THEN** additional video frames and expiry of the two-second trigger hint do not terminate the banner
 
 #### Scenario: 新跟踪状态结束任务覆盖
-- **WHEN** the status bar reads `ON MISSION`, flight confirmation remains valid, and the tracker publishes state `3` while the interceptor still considers its mission active
+- **WHEN** the status bar reads `ON MISSION`, flight confirmation remains valid, and the tracker publishes state `3` while the received mission status is still active
 - **THEN** `ON MISSION` remains visible and target rendering follows the existing red TargetLost rules
 
 #### Scenario: 非任务触发不覆盖状态栏

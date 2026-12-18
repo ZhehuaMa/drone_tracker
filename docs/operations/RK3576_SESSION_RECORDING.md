@@ -122,10 +122,10 @@ RK3576 box path no longer subscribes to it for tracking orientation.
 
 Use `bag.topics.<entry>.name` for startup names. ROS remappings and the node
 namespace also apply. Conflicting resolved names are rejected. Direct names must
-match the actual business endpoints after remapping. The packaged interceptor
-uses `/fpv/mission_start`; its bare constructor instead uses `/fpv/mission_launch`.
-Select the name matching the actual launch configuration. Bridge private control
-topics must likewise use the selected `/fpv/*` launch remappings.
+match the tracker endpoints after remapping. For other applications, use the names
+from their active launch configuration. The packaged `drone_interceptor` profile
+uses `/fpv/mission_start`, and the node's built-in default is `/fpv/mission_launch`.
+For private bridge topics, use the selected `/fpv/*` launch remappings.
 
 ## Source time and selection policy
 
@@ -243,8 +243,8 @@ workflow, for example:
 
 The default input is the sibling `../quadrotor_msgs`. Native generators remain
 separate from ARM64 generated libraries. The manager is linked only on RK3576;
-Jetson retains its existing recorder. Interface baseline identities are tracker
-`e17c43e`, bridge `31b00e8`, interceptor `73c605c`, and messages `bc8bf6c`. They are
-source-review identities, not current hardware acceptance. Retain actual source,
+Jetson retains its existing recorder. The recorder interface review used
+`drone_tracker` at `e17c43e`, `apm_bridge` at `31b00e8`, the external package
+`drone_interceptor` at `73c605c`, and `quadrotor_msgs` at `bc8bf6c`. Retain actual source,
 configuration, model/input, Runtime and board identities for each run. Preserve
 required binaries and raw evidence outside disposable build caches.

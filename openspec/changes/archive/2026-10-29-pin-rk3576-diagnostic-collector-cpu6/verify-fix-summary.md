@@ -27,7 +27,7 @@
 - 重新运行独立 CPU 策略检查、严格 OpenSpec 校验和 `git diff --check`，全部通过。
 - 逐项复核 23 份板端清单记录；当前启动器指纹及两份入口副本的确定性路径替换与证据一致。
 - 直接入口、测试服务和服务重启的 3 份真实 worker 快照均为单线程、允许集合 `{6}`、普通调度 `SCHED_OTHER`。
-- 4 个旁路观察检查点中，调用方、旁路进程、interceptor 和 bridge 的线程亲和性均未改变。
+- Across four observer checkpoints, thread affinity stayed the same for the caller, the observer process, `drone-interceptor.service`, and `apm-bridge.service`.
 - 正式板端状态前后完全一致；受保护业务文件与既有无关修改的指纹均保留。
 
 本步没有发现需要修复的问题，没有修改实现文件，没有新增板端访问，也没有暂存或提交。唯一新增的循环记录文件由本循环管理代理维护。无阻塞项。

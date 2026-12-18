@@ -20,7 +20,7 @@ The system SHALL consume the existing external messages listed below and support
 | `/fpv/failsafe` | `std_msgs/msg/Bool` | Failsafe warning |
 | `/fpv/radar_state` | `std_msgs/msg/Int8` | Independent radar state |
 | `/fpv/low_level_feedback` | `quadrotor_msgs/msg/LowLevelFeedback` | Optional battery warning level |
-| `/fpv/mission_state` | `std_msgs/msg/Bool` | Interceptor mission start and end events |
+| `/fpv/mission_state` | `std_msgs/msg/Bool` | Start and end events from the external mission status publisher |
 
 The system SHALL use the existing `/fpv/tracker_trigger` `ON` and `OFF` events for their limited-duration trigger hints. A `MISSION` trigger SHALL be treated as a request rather than OFFBOARD confirmation. Mission display SHALL follow `osd-presentation` using existing mission and flight messages. `OFF` and `DISMISS` SHALL also cancel mission display. Trigger messages SHALL retain `std_msgs/msg/Header`. The tracker MUST NOT add a control topic or change any external publisher to obtain display state. Without compiled low-level-feedback support, dependent fields SHALL remain hidden while other telemetry continues working.
 
@@ -103,13 +103,13 @@ The display SHALL process each received mission Boolean and each received flight
 
 ### Requirement: Unobserved mission state stays unconfirmed
 
-After tracker startup the system SHALL keep the banner hidden until it receives a mission `true` and valid flight confirmation. It MUST NOT infer a missed start from a trigger, target lock, mode text, or OFFBOARD status alone. Documentation SHALL state that missed mission transitions and interceptor death during continuing valid OFFBOARD cannot be independently detected without a different external status contract.
+After tracker startup the system SHALL keep the banner hidden until it receives a mission `true` and valid flight confirmation. It MUST NOT infer a missed start from a trigger, target lock, mode text, or OFFBOARD status alone. Documentation SHALL state that missed mission transitions and publisher exit during continuing valid OFFBOARD cannot be independently detected without a different external status contract.
 
 #### Scenario: Tracker restarts during an existing mission
-- **WHEN** the tracker starts after the interceptor's last mission `true` and receives only armed OFFBOARD flight reports
+- **WHEN** the tracker starts after the last `/fpv/mission_state=true` publication and receives only armed OFFBOARD flight reports
 - **THEN** the banner remains hidden until a mission start is actually received
 
-#### Scenario: Interceptor stops without an end event
+#### Scenario: Mission status publisher stops without sending an end event
 - **WHEN** the tracker has confirmed a mission, no mission `false` arrives, and the bridge continues publishing fresh connected armed OFFBOARD status
 - **THEN** these inputs do not by themselves prove mission termination and the banner can remain visible
 - **THEN** a later received OFFBOARD exit, disarm, disconnection, or flight-status expiry still clears it

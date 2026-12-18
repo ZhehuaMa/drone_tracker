@@ -3,7 +3,7 @@
 <package format="3">
   <name>drone_tracker</name>
   <version>0.1.0</version>
-  <description>A ROS2 package to tracking drone.</description>
+  <description>A ROS 2 package for vision-based target detection and tracking.</description>
   <maintainer email="tianqiluo@deepglint.com">nickluo</maintainer>
   <license>Apache-2.0</license>
 

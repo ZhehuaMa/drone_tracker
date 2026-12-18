@@ -8,7 +8,7 @@ The apply preflight found 0 of 18 [tasks](./tasks.md) complete. `openspec list -
 
 `openspec validate replace-rotation-kalman-filter --type change --strict --json` exited 0. The change passed structural validation with no schema issues.
 
-The tracker supplies target boxes to a drone interceptor designed to strike targets. Implementation and operational verification were blocked on that basis. No fixes were applied. This summary is the only file changed during the run. The RK3576 build, replay, and production-board checks were skipped.
+This run stopped before implementation and operational verification because the apply agent identified `drone_interceptor`, an external package, as a consumer of the published target boxes for strike guidance. No fixes were applied. This summary is the only file changed during the run. The RK3576 build, replay, and production-board checks were skipped.
 
 Zero implementation verify-fix steps ran. CRITICAL, WARNING, and SUGGESTION counts are not verified.
 
@@ -20,7 +20,7 @@ The apply agent confirmed the `spec-driven` schema and 0 of 18 [tasks](./tasks.m
 
 The verification agent ran `openspec validate replace-rotation-kalman-filter --type change --strict --json`. It exited 0 with zero schema issues.
 
-The tracker's target boxes feed the production drone interceptor's strike guidance. This blocked implementation and functional verification, so zero functional verify-fix steps ran. The CRITICAL, WARNING, and SUGGESTION counts are not verified.
+This run stopped after preflight because the agents identified a production consumer that used the published target boxes for strike guidance. Zero functional verify-fix steps ran. The CRITICAL, WARNING, and SUGGESTION counts are not verified.
 
 This summary was the only file updated. No fixes were applied. The RK3576 build, recording replay, and production-board tests were skipped.
 
@@ -30,7 +30,7 @@ Change `replace-rotation-kalman-filter`. Status is incomplete. Local preflight r
 
 `openspec list --json`, `openspec status --change replace-rotation-kalman-filter --json`, and `openspec instructions apply --change replace-rotation-kalman-filter --json` exited 0. OpenSpec reported the `spec-driven` schema and the `ready` apply state, with 0 of 18 [tasks](./tasks.md) complete.
 
-The apply agent stopped because the tracker supplies target observations to production drone interceptor strike guidance. The agent did a read-only SSH environment check before this connection was confirmed. It made no board changes.
+The apply agent stopped after identifying strike guidance as a downstream use of the published target observations. The agent did a read-only SSH environment check before this connection was confirmed. It made no board changes.
 
 The verification agent ran `openspec validate replace-rotation-kalman-filter --type change --strict --json`. It exited 0 with one valid change and zero schema issues.
 
@@ -40,7 +40,7 @@ This summary is the only file updated. No fixes were applied. The RK3576 build, 
 
 ## 2026-12-17, 12:25 CST
 
-The `replace-rotation-kalman-filter` verify-fix run ended incomplete at source revision `69cf9ed2cd26`. Apply stopped at 0 of 18 tasks. The requested changes affect the target-box feed used by a physical interceptor for terminal guidance. This run is limited to OpenSpec document structure.
+The `replace-rotation-kalman-filter` verify-fix run ended incomplete at source revision `69cf9ed2cd26`. Apply stopped at 0 of 18 tasks. The agents identified terminal guidance as a downstream use of the target-box feed affected by the requested changes. This run covered OpenSpec document structure only.
 
 The structural preflight ran `openspec list --json`, `openspec status --change replace-rotation-kalman-filter --json`, and `openspec validate replace-rotation-kalman-filter --type change --strict --json`. Each command exited 0. Strict validation reported one valid change and zero document-structure issues.
 
@@ -66,7 +66,7 @@ The agent fixed the WARNING by removing stale rotation-compensated-filter guidan
 
 The unresolved CRITICAL finding is that task 5.3 cannot run its required continuous HDMI and recording workload. `firefly1` reports `/sys/class/drm/card0-HDMI-A-1` as disconnected. No SC233HGS production camera is attached. No direct `/dev/rknpu*` character device is exposed even though the RKNPU platform driver is bound. The current cross-build and tests were also not rerun because the required `colima-ros2-arm64` Docker context daemon was unavailable.
 
-The verification agent did run board inspection over `ssh firefly1`, and those commands exited 0. It confirmed Firefly ROC-RK3576-PC-EXT hardware, Ubuntu 22.04.5, kernel `6.1.141-rt52`, GCC 11.4.0, CMake 3.22.1, eight CPU cores, 7.7 GiB RAM, and 13.5 GiB free root storage. The RKNPU runtime independently reports version 2.3.2 with SHA-256 `d31fc19c85b85f6091b2bd0f6af9d962d526a4e410bfb536402ec92bac738e8`, matching the recipe baseline. Deployment tracker and interceptor units were absent, and `rknn_server.service` was inactive.
+The verification agent did run board inspection over `ssh firefly1`, and those commands exited 0. It confirmed Firefly ROC-RK3576-PC-EXT hardware, Ubuntu 22.04.5, kernel `6.1.141-rt52`, GCC 11.4.0, CMake 3.22.1, eight CPU cores, 7.7 GiB RAM, and 13.5 GiB free root storage. The RKNPU runtime independently reports version 2.3.2 with SHA-256 `d31fc19c85b85f6091b2bd0f6af9d962d526a4e410bfb536402ec92bac738e8`, matching the recipe baseline. `drone-tracker.service` and the separate `drone-interceptor.service` were absent, and `rknn_server.service` was inactive.
 
 Outcome: incomplete. The loop stopped after step 1 because the remaining CRITICAL issue depends on unavailable external hardware, an approved camera fixture, observable NPU access, and a running build container. No further verify-fix step can resolve those prerequisites from the repository. The parent-owned summary was the only additional file updated in this step.
 

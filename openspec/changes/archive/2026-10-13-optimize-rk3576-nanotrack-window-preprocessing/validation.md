@@ -95,7 +95,7 @@ Float32 表示 32 位浮点，模型张量是带形状的数组。模板及搜�
 
 2048 边长的新路径比旧路径慢。指定小窗收益不能推广到所有窗口；原始参数和每对数据见 [other-windows.csv](evidence/production-20261012/board-results/other-windows.csv)。
 
-测量固定 CPU 4 和 OpenCV 单线程，没有修改调频策略。51 份环境快照中 CPU 4 为 2208 MHz，CPU 0 策略组为 2016 MHz，NPU 为 950 MHz；thermal_zone0 为 47.153～49.922℃。采样不能证明两个采样点之间没有瞬时变化。每批前后 CPU/NPU 频率、温度、调频策略、CPU 计数和负载见 [环境快照](evidence/production-20261012/board-results/environment-snapshots.txt)，并发进程见 [concurrent-processes.txt](evidence/production-20261012/concurrent-processes.txt)。APM 桥接和拦截服务继续运行。
+The experiment ran on CPU 4 with one OpenCV thread and the existing frequency policy. Across 51 snapshots, CPU 4 ran at 2208 MHz, the CPU 0 policy group at 2016 MHz, and the NPU at 950 MHz. `thermal_zone0` ranged from 47.153 to 49.922 °C. The samples describe conditions at the captured times. The [environment snapshots](evidence/production-20261012/board-results/environment-snapshots.txt) record CPU and NPU frequencies, temperatures, frequency policies, CPU counters, and load before and after each batch. The [process list](evidence/production-20261012/concurrent-processes.txt) records concurrent processes. The separate `apm-bridge.service` and `drone-interceptor.service` continued running.
 
 ## 正式服务恢复及未运行检查
 

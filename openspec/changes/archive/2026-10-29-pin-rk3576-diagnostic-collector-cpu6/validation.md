@@ -32,7 +32,7 @@
 | 隔离测试服务 | 32811 / 1 | `{6}` | `SCHED_OTHER` |
 | 重启该测试服务 | 32832 / 1 | `{6}` | `SCHED_OTHER` |
 
-三个实例均执行真实 worker。记录同时包含 `/proc/<pid>/task/*/status` 与系统亲和性调用读回，见 `evidence/board/worker-*.json`。调用方、带工作线程的旁路进程、已有 interceptor PID 1515 的 18 个线程，以及 bridge PID 1584 的 14 个线程，在每个检查点及直接实例停止后均保留原亲和性和调度。正式 tracker 本来就没有运行，本次没有为获取线程记录启动它或相机。
+All three instances ran the real worker. The `evidence/board/worker-*.json` records include `/proc/<pid>/task/*/status` and values returned by the system affinity call. The caller, the observer process and its workers, the 18 threads of `drone-interceptor.service` (PID 1515), and the 14 threads of `apm-bridge.service` (PID 1584) retained their original CPU affinity and scheduling at each checkpoint and after the directly launched instance stopped.The production tracker and camera stayed stopped during thread sampling.
 
 第一次隔离尝试中，嵌套测试目录使 Unix socket 路径超过内核长度限制。启动器已读回 CPU 6，但真实 worker 拒绝该端点。该尝试没有残留进程，正式状态保持原样。随后只把测试通信目录改成短的 `/run/drone-diag-cpu6-direct`，保留失败记录于 [attempt01](evidence/board/attempt01/result.json)。生产路径和程序没有因此改动。
 

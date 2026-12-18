@@ -44,7 +44,7 @@
 采集前已记录 V4L2 设备与 `/dev/media2` 拓扑。
 
 使用实际 SC233HGS 相机和既有气球 YOLO、NanoTrack 模板/搜索 Backbone、Head 文件。预览成功后，执行两轮仅针对跟踪节点的 ON/OFF。
-两轮均依次收到 Detecting=0、TargetFound=1、Tracking=2。没有向桥接器或拦截器发送 MISSION。
+Both rounds received `Detecting=0`, `TargetFound=1`, and `Tracking=2` in order. The test sent no `MISSION` message to the bridge or the external mission process.
 HDMI 显示持续更新，没有新增显示失败或拒绝；16 次诊断报告均为 `degraded=0 error=0`。
 候选收到 SIGINT 后正常清理，退出码为 0。
 
@@ -61,6 +61,6 @@ HDMI 显示持续更新，没有新增显示失败或拒绝；16 次诊断报告
 
 本次证明通信职责和实际节点入口工作。两个短跟踪窗口没有目标真值校核，不代表精度、长时性能、录像、实飞或完整遥控任务链路验收。
 先前临时迁移试验的 0.35–1.35 ms 等数字仅是设计动机，不是本次新候选结果。
-拦截器先前观察到的额外 0.80–1.30 秒延迟不在本次修复范围。飞行模式仍取飞控确认状态，任务横幅的确认规则没有修改。
+The previously observed 0.80–1.30 second delay in the external mission process was outside the scope of this change.The display continued to use the flight mode confirmed by the flight controller and the existing mission banner rules.
 
 完整原始文件位于 `raw-index.json` 指定的主机、板端临时目录；其中记录文件大小和 SHA-256。仓库保留精简观察和关键日志，以便不依赖临时目录复核主要结论。

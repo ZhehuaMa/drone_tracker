@@ -2,7 +2,7 @@
 
 ## Why
 
-An operating session currently saves only a small part of the messages exchanged by the bridge, tracker, and interceptor, leaving gaps when investigating flight behavior. Recording their known application topics through one component, with explicit sampling for frequent or large messages, will provide broader evidence while controlling storage work.
+An operating session currently saves only a small part of the tracker output, bridge telemetry, and external mission messages needed to investigate the session. Recording their known application topics through one component, with explicit sampling for frequent or large messages, will provide broader evidence while controlling storage work.
 
 For example, today an ON/OFF session can contain camera orientation and target observations but omit the control commands and mission state that explain the response. After this change, the same session will retain those topics, preserve their source timestamps where available, and report exactly which samples were intentionally omitted or unexpectedly lost.
 
@@ -11,7 +11,7 @@ The expanded recorder also needs a repeatable CPU placement when installed. The 
 ## What Changes
 
 - Introduce one RK3576 `RecordingManager` inside the existing tracker process. It owns the complete recording catalog, recording subscriptions, timestamp rules, sampling, session admission, status, and the existing asynchronous `BagSession` writer. Remove the distributed RK3576 recording paths rather than retaining separate old and new recorders.
-- Freeze the application-topic catalog at startup. Cover the known published and consumed interfaces of `apm_bridge`, `drone_interceptor`, and `drone_tracker`, including optional radar inputs. Resolve configured topic names and remappings before subscriptions are created. Do not discover unrelated domain topics or rescan during recording.
+- Freeze the application-topic catalog at startup. Cover the known topic interfaces for the tracker and the external packages `apm_bridge` and `drone_interceptor`, including optional radar inputs. Resolve configured topic names and remappings before subscriptions are created. Do not discover unrelated domain topics or rescan during recording.
 - Keep recording session by session under `need_save` and ON/OFF. Service preview does not open a bag. EOF, round-ending failures, and normal service shutdown close an active session. A sudden power loss has no guaranteed final-message retention interval.
 - Keep one bag writer thread. Give recording subscriptions a dedicated ROS callback executor, which runs their callbacks separately from tracker control. Preserve direct, paired bbox/LOS submission and authoritative trigger forwarding as narrow integration interfaces.
 - Give the recording executor and bag writer one explicit `topic_recording` CPU role. The standard installed policy selects CPU 2 and permits `[2, 4, 5, 6, 7]`. Keep the camera-video role on CPU 7 and ROS communication-resource creation on CPU 6. Preserve deliberate custom-policy overrides and the separate legacy runtime bindings when the new role is absent.

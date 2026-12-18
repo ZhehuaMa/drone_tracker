@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Preserve the known application messages exchanged by the bridge, tracker, and interceptor during explicit operating sessions. Make topic coverage, source timestamps, intentional sampling, storage protection, and unexpected recording gaps independently inspectable.
+Record the configured tracker, bridge, and external mission messages during explicit operating sessions. Make topic coverage, source timestamps, intentional sampling, storage protection, and unexpected recording gaps independently inspectable.
 
 ## Requirements
 
@@ -64,8 +64,8 @@ Zero maximum Hz means no frequency sampling. Radar and externally supplied comma
 
 The recorder SHALL honor startup topic-name overrides and ROS remappings. It SHALL reject conflicting resolved names or invalid recording settings and report recording unavailable. It SHALL preserve healthy tracking when a recording-only setting is invalid. Runtime changes to recording settings SHALL be rejected. Delivery settings SHALL be fixed for each catalog entry.
 
-#### Scenario: Interceptor configured without its packaged profile
-- **WHEN** the interceptor uses its bare `/fpv/mission_launch` Boolean input and the recorder's mission_start name is configured to match
+#### Scenario: External mission input uses its built-in topic name
+- **WHEN** the external application uses its built-in `/fpv/mission_launch` Boolean input and the recorder is configured to record that name for `mission_start`
 - **THEN** the recorder records that Boolean topic rather than assuming `/fpv/mission_start`
 
 #### Scenario: Duplicate resolved names
@@ -105,7 +105,7 @@ The recorder SHALL attempt to admit the initiating ON once when its session open
 - **THEN** OFF and the final invalid observation pair are offered before sealing without waiting for inference or disk writes, and late old-round submissions cannot enter a later session
 
 #### Scenario: Delayed response in another module
-- **WHEN** the interceptor publishes its mission-stop response after the tracker has sealed the OFF session
+- **WHEN** the external mission status publisher sends its stop response after the tracker has sealed the OFF session
 - **THEN** that response is outside the recording interval and is not silently attached to a future session
 
 ### Requirement: Source timestamps and payloads are preserved

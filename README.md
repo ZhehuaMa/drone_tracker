@@ -1,6 +1,6 @@
 # drone_tracker
 
-`drone_tracker` is a C++17 ROS 2 package for detecting and tracking a target in camera or video frames. It is intended for robotics developers integrating visual tracking with vehicle telemetry and target-box consumers. YOLO finds the configured target class. NanoTrackV3 follows it between detections. Optional center smoothing and an image-space center filter stabilize and predict the output from pixels and frame times.
+`drone_tracker` is a C++17 ROS 2 package for vision-based target detection and tracking in camera or recorded video frames. Robotics developers can select different target classes supported by their detection model. YOLO detects the selected class, and NanoTrackV3 follows the selected target between detections. The package publishes image-space target observations over ROS 2. Optional center smoothing and an image-space center filter stabilize and predict the target center using pixels and frame times.
 
 The `rk3576` branch supports RK3576 camera capture, local MJPEG video, HDMI display, recording, and diagnostics. MJPEG stores each frame as an independent JPEG image. The `jetson` branch is the reference implementation for NVIDIA Jetson. Hardware dependencies stay inside their respective platform implementations.
 

@@ -2,7 +2,7 @@
 
 ## Why
 
-实机进入拦截任务后，HUD 仍显示 `TRK TRACKING`，操作人员无法从状态栏区分跟踪与执行任务。电池放电时电流显示为负数，也与参考 HUD 的正值读法不一致。当前节点只处理跟踪触发消息中的 `ON` 和 `OFF`，并直接显示电池消息中的有符号电流。
+The on-screen status bar still shows `TRK TRACKING` after an external mission starts, so it does not show both states distinctly. Discharge current also appears negative, while the reference display uses a positive magnitude. The tracker handles `ON` and `OFF` triggers and displays the signed current from the battery message.
 
 ## What Changes
 

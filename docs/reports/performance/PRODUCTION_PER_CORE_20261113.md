@@ -10,9 +10,8 @@ These are measurements of the replay pipeline under its selected CPU policy.
 Video decoding replaces physical camera capture. HDMI, the real YOLO and
 NanoTrack models, ROS transport, basic diagnostics, and the expanded session
 recorder were active. The SC233HGS camera encoder cannot operate in video-file
-mode and was explicitly disabled. The real bridge/interceptor services were
-replaced by a synthetic typed-telemetry source, so their business computations
-are outside this measurement.
+mode and was explicitly disabled. A synthetic source supplied typed telemetry in place of `apm-bridge.service` and
+`drone-interceptor.service`. The measurements cover the tracker workload.
 
 ## Platform and exact software
 
@@ -277,9 +276,9 @@ the generated GetParameters service directly. `pilot-import-failure.log` retains
 the failure. Both real-model qualification runs then passed. There was no
 tracker, model, diagnostic-setting or production-config workaround.
 
-All four originally active services were restored: tracker, diagnostics, bridge
-and interceptor. Their prior/after states match; Runtime/camera/installed-policy
-checksums match; no temporary benchmark processes remain. No commit, archive,
+The tracker, diagnostics, `apm-bridge.service`, and `drone-interceptor.service`
+returned to their initial active states. The runtime, camera configuration, and
+installed CPU policy checksums matched. All temporary benchmark processes exited. No commit, archive,
 deployment, rollback, kernel setting or CPU-policy change was performed.
 
 This is a replay performance measurement with synthetic telemetry. It does not

@@ -24,7 +24,7 @@ CPU 亲和性是线程允许执行的核心集合。Linux 新线程通常继承�
 **Non-Goals:**
 
 - 不修改飞行模式显示、任务确认条件、ROS 接口或算法状态。
-- 不修复拦截进程额外的 0.80–1.30 秒任务启动延迟。
+- The external mission process has a separate 0.80–1.30 second start delay outside this change.
 - 不升级 Fast DDS，不修改系统 RKNN 库，不增加实时调度策略。
 - 不将隔离通信压力检查等同于实飞或真实目标跟踪质量验收。
 
@@ -75,7 +75,7 @@ CPU 亲和性是线程允许执行的核心集合。Linux 新线程通常继承�
 
 ### 5. 临时候选验收与生产状态恢复
 
-选择先保存生产 release、策略和原服务状态，再从独立目录运行候选程序。测试使用隔离 `ROS_DOMAIN_ID`（即互不发现的 ROS 通信域），与在线飞控桥接和拦截控制隔离。必要时停止这些服务以避免设备或通信冲突。候选启动使用既有三个模型和相机配置的测试副本，先验证预览与职责入口，再在隔离域内执行节点自身 ON/OFF。不得向在线域发送解锁、任务开始或飞控模式命令。
+Record the production release, policy, and initial service states before running the candidate from a separate directory. The test uses a separate `ROS_DOMAIN_ID` so its nodes cannot communicate with the production bridge or external mission process.Stop those services only if needed to avoid device or communication conflicts. Start the candidate with the existing three models and a test copy of the camera configuration. Verify preview and thread-role entry points before exercising tracker ON/OFF in the isolated domain. Keep arming, mission-start, and flight-mode commands out of the production domain.
 
 原因是用户授权了板端测试与停止服务，未要求替换正式发布。拒绝直接覆盖生产二进制和系统推理库。结果是完成检查后终止候选和负载辅助进程，保留原生产链接和配置，恢复原先运行的服务。缺少真实目标或录像窗口时，报告对应项未验证，不把扫描负载写成持续跟踪通过。
 
@@ -85,7 +85,7 @@ CPU 亲和性是线程允许执行的核心集合。Linux 新线程通常继承�
 - DDS 存在延迟创建路径：用首次发现、后续端点和重复启停验证实际继承；遗漏路径必须回到创建边界修复，不能增加扫描迁移器。
 - 拆分构造顺序使回调持有尚未初始化的成员：保持执行器在构造完成后启动，失败时按原生命周期销毁订阅、显示和后端资源。
 - 初始化阶段的第三方库可能改变优先级：先完成通信创建，再进入模型阶段；记录实际 nice 值，不主动修复第三方调度行为。
-- 临时试验未证明整机所有延迟都消失：独立记录拦截器上游延迟和新的通信验收结果。
+- Record the external mission process delay separately from the tracker communication acceptance results. The temporary experiment covered only the measured portions of system latency.
 
 ## Migration Plan
 

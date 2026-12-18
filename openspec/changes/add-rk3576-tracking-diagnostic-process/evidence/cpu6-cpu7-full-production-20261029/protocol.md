@@ -33,7 +33,7 @@
 
 仅重定向实验的诊断端点、诊断目录、原画录像目录和内部消息录像目录。业务继续使用既有职责：跟踪/控制 CPU 4，检测 CPU 5，显示 CPU 6，采集/原画录像 CPU 7。实验控制器使用 CPU 0–3。除收集器的 CPU 6/7 限制外，八轮配置一致。
 
-所有实例使用隔离 ROS 域 198 和本机通信。姿态和位置由控制器各以固定 50 Hz 提供相同的合成输入，发布节奏不随框消息回调数量变化，并记录实际次数。不能把该结果当作实飞验收。已有 interceptor 和 bridge 进程保持运行，不发送会进入其正式 ROS 域的实验命令。
+All instances use isolated ROS domain 198 and local communication. The controller publishes identical synthetic attitude and position inputs at 50 Hz per stream regardless of how many box callbacks occur. It records the actual publication counts. This workload covers bench validation. Keep the existing `drone-interceptor.service` and `apm-bridge.service` processes running. Keep experiment commands in the isolated ROS domain.
 
 真实相机场景不保证像固定视频一样逐帧相同。应保持目标和照明不变，并记录检测、初始化和补跟踪数量。如果没有目标，或者 NanoTrack 未执行，该轮仍完整保留，但不能列为完整跟踪工作负载的有效样本。
 
@@ -58,7 +58,7 @@
 
 每轮由独立 systemd 控制组设置 140 秒运行上限、5 秒停止预算，并设 150 秒外部截止。计时包含启动、模型准备、预热、测量及业务收尾。控制组是系统统一管理并终止的一组进程，必须覆盖后来创建的录像等后代进程。只读离线统计及原件传输可在业务退出后进行，单列其耗时，不延长硬件工作负载。
 
-每次板端访问和传输仅使用 `ssh firefly-production`，并先加载 ROS 环境。正式跟踪服务当前停止，应维持原状态；不修改开机启用设置。每轮开始及结束核对板卡、启动身份、全部程序/配置/模型和系统库摘要。只清理该轮所属进程，不终止既有 interceptor、bridge 或其他程序。
+Use `ssh firefly-production` for board access and transfers. Load the ROS environment first. Keep the production tracker stopped with its existing boot-time enablement. At the start and end of each run, verify the board, boot identity, and checksums for all programs, configurations, models, and system libraries. Clean up only processes started for the current run.
 
 ## 指标与有效性检查
 

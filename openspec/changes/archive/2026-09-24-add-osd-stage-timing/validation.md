@@ -57,7 +57,7 @@
 - 全部测试节点均通过 `taskset -c 4-7` 启动，与原生产入口的核心范围一致。
 - 内核参数包含 `isolcpus=4-7`，这些核心不参与常规负载均衡。
   六轮约每秒一次的采样中，节点线程实际运行核心均为 CPU 4。
-- 触发和结果话题统一映射到 `/osd_timing_test/`，避免触发现有拦截器；生产遥测输入话题保持原名。
+- The test remapped trigger and result topics to `/osd_timing_test/` to keep test messages away from the external production consumer. Production telemetry inputs kept their original names.
   关闭与开启组使用同一组映射。两个 YAML 除 `osd.timing_enabled` 外内容相同。
 
 模型身份如下：

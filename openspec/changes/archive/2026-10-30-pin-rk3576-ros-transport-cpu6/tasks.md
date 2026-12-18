@@ -28,4 +28,4 @@
 - [x] 4.3 验证生产板真实传输分配，在同版本 Fast DDS 的隔离域中运行至少 20 秒 CPU 4 有界竞争、发现、后续端点与重复启停；保存只读实际线程掩码及延迟报告，接收相关线程使用 CPU 6、控制回调使用 CPU 4，且无一秒及以上交付停顿。
 - [x] 4.4 验证候选生产入口，在隔离域以既有三个模型和相机配置测试副本启动预览并执行节点自身 ON/OFF；核对实际启动的业务职责、显示与诊断状态和退出清理，未形成真实目标跟踪或录像负载时明确记录边界。
 - [x] 4.5 恢复测试前的板端运行状态，停止候选、消息发布和竞争辅助进程，恢复先前运行的服务；读回服务状态并确认原生产 release、配置和系统 Runtime 指纹保持原值。
-- [x] 4.6 交付可复核的验收记录，在本 change 的 `evidence/` 下保存小型报告与原始结果索引；区分既有临时试验、新实现通信验收、候选入口检查及未运行的整机项目，记录拦截器剩余延迟不在本次修复范围。
+- [x] 4.6 Save a short report and an index of the raw results in this change’s `evidence/` directory. Identify the prior temporary experiment, new communication acceptance results, candidate entry-point checks, and system checks that did not run. Record the remaining external mission process delay as outside the scope of this change.

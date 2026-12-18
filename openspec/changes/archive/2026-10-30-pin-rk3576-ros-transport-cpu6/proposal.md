@@ -29,4 +29,4 @@
 - 修改 `deployment/cpu-affinity.yaml`、`deployment/cpu-policy.py`、对应测试及部署说明。保持系统 Fast DDS、RKNN Runtime 2.3.2 和 RKNPU 0.9.8，不升级依赖。
 - 通过现有 ARM64 构建入口和生产板的隔离通信检查验证。测试可以临时停止板端服务；完成后恢复原先运行的服务。
 - ROS 话题、消息类型、队列语义、算法、跟踪状态值和录像协议保持不变。飞行模式仍显示飞控确认的状态；`ON MISSION` 的确认条件保持不变。
-- 不修改拦截控制进程。临时试验仍观测到该进程在桥接器接受任务后约 0.80–1.30 秒才记录任务启动，本变更不承诺消除这段上游延迟。
+- The change covers tracker transport. In the temporary experiment, the external mission process logged a start roughly 0.80–1.30 seconds after the bridge accepted the mission.

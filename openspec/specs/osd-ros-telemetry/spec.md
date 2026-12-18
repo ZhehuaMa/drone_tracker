@@ -24,7 +24,7 @@
 | `/fpv/failsafe` | `std_msgs/msg/Bool` | 失效保护告警 |
 | `/fpv/radar_state` | `std_msgs/msg/Int8` | 独立雷达状态 |
 | `/fpv/low_level_feedback` | `quadrotor_msgs/msg/LowLevelFeedback` | 可选电池告警等级 |
-| `/fpv/mission_state` | `std_msgs/msg/Bool` | 拦截任务开始与结束事件 |
+| `/fpv/mission_state` | `std_msgs/msg/Bool` | Start and end events from the external mission status publisher |
 
 系统 SHALL 复用现有 `/fpv/tracker_trigger` 的 ON、OFF 事件显示限时触发提示。MISSION SHALL 仅表示请求，不作为 OFFBOARD 确认。任务显示 SHALL 使用现有任务与飞行消息，遵守 `osd-presentation`。OFF 和 DISMISS SHALL 取消任务显示。触发消息 SHALL 保持 `std_msgs/msg/Header` 类型。系统 MUST NOT 为取得显示状态新增控制话题或修改外部发布方。低层反馈适配未编译时 SHALL 隐藏依赖该输入的显示，其他遥测仍可工作。
 
@@ -238,13 +238,13 @@ RSSI 在此表示飞控提供的遥控接收链路质量，不是视频链路强
 
 ### Requirement: Unobserved mission state stays unconfirmed
 
-跟踪器启动后，系统 SHALL 隐藏任务横幅，直到实际收到任务 `true` 和有效飞行确认。系统 MUST NOT 仅凭触发、目标锁定、模式文字或 OFFBOARD 状态推断遗漏的任务开始。文档 SHALL 说明：现有外部状态约定无法独立识别遗漏的任务事件，也无法在有效 OFFBOARD 持续报告时独立识别拦截器死亡。
+After tracker startup, the system SHALL hide the mission banner until it receives mission `true` and valid flight confirmation. The system MUST NOT infer a missed start from a trigger, target lock, mode text, or OFFBOARD status alone. The documentation SHALL explain that the current external messages cannot identify missed mission events or detect the mission status publisher exiting while valid OFFBOARD reports continue.
 
 #### Scenario: Tracker restarts during an existing mission
-- **WHEN** 跟踪器在拦截器最后一次任务 `true` 发布后启动，只收到已解锁 OFFBOARD 飞行报告
+- **WHEN** the tracker starts after the last `/fpv/mission_state=true` publication and receives only armed OFFBOARD flight reports
 - **THEN** 横幅保持隐藏，直到实际收到任务开始
 
-#### Scenario: Interceptor stops without an end event
+#### Scenario: Mission status publisher stops without sending an end event
 - **WHEN** 跟踪器已确认任务，未收到任务 `false`，桥接持续发布新鲜、已连接且已解锁的 OFFBOARD 状态
 - **THEN** 这些输入本身不能证明任务结束，横幅可以继续显示
 - **THEN** 后续收到 OFFBOARD 退出、上锁、断连或飞行状态过期时仍清除横幅

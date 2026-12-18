@@ -125,7 +125,7 @@ CPU 6 减少收集器调度等待，同时增加显示线程等待。CPU 7 承�
 
 每轮硬件工作从启动到收尾为 55.46–55.48 秒，外层观察窗口为 61.10–61.80 秒，均在 150 秒截止内，正常退出，无超时。只读离线处理及传输在退出后单独进行。全部控制组与所属进程已清空，相机、显示和 NPU 设备无实验占用。
 
-正式跟踪服务维持 inactive/dead、MainPID 0、开机启用；正式诊断服务仍未安装且停止。`/opt/drone_tracker/current` 仍指向 `bundle-20260927T070059Z-2281`。已有 interceptor PID 1515 和 bridge PID 1584 的启动身份未变。
+The production tracker remained inactive/dead with MainPID 0 and enabled at boot. The production diagnostics service was absent and stopped. `/opt/drone_tracker/current` still pointed to `bundle-20260927T070059Z-2281`. The process start identities stayed the same for `drone-interceptor.service` (PID 1515) and `apm-bridge.service` (PID 1584).
 
 完整本地原件根目录为 `/home/mzh/nickluo/drone_tracker/.docker-artifacts/cpu6-cpu7-full-production-20261029/`，板端隔离目录为 `/home/hzhy/cpu6-cpu7-full-production-20261029/`。每轮 `<轮次>/raw/<轮次>/` 含实际配置、调用/提交 CSV、慢样本、诊断事件及二进制、原画视频、消息数据库、资源样本和清理记录。
 

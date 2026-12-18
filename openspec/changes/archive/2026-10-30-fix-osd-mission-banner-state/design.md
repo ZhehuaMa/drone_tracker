@@ -2,7 +2,7 @@
 
 ## Context
 
-HDMI can assert that interception is running after control has ended. The intended outcome is a banner that reflects a received interceptor mission start and confirmed OFFBOARD control, and that clears promptly when either authorization ends. See `proposal.md` for the observed failure and scope.
+The HDMI display can show `ON MISSION` after external control has ended. The banner reflects a received start event from the external mission status publisher and confirmed OFFBOARD control. It clears when either condition ends. See `proposal.md` for the observed failure and scope.
 
 OSD is the on-screen display over the camera video. Its HUD is the set of status text and graphics. Relevant current behavior is:
 
@@ -34,9 +34,9 @@ The current specifications deliberately preserve the old banner lifetime. This c
 
 **Non-Goals:**
 
-- Changing interception control, collision detection, bridge commands, ROS recording, camera calibration, or the reference `rk_hdmi_osd` repository.
+- Changes to external control logic, collision detection, bridge commands, ROS recording, camera calibration, and the reference `rk_hdmi_osd` repository.
 - Adding a heartbeat, changing an external publisher's QoS, or introducing a new topic/message. QoS means the ROS delivery and retention policy.
-- Reconstructing a missed mission start, identifying interceptor death while fresh armed OFFBOARD reports continue, or inferring global ordering between independent topics.
+- Reconstructing a missed mission start, detecting the exit of the mission status publisher while fresh armed OFFBOARD reports continue, or inferring global ordering between independent topics.
 - Adding a visible pending-mission label or changing existing target-box styling, trigger hints, warning priority, or camera/recording lifecycle.
 
 ## Decisions
@@ -53,7 +53,7 @@ The current specifications deliberately preserve the old banner lifetime. This c
 
 ### 2. Use an explicit local display state machine
 
-**Choice:** Add a small ROS-independent policy under `src/osd/mission_state.*`. A display attempt means one locally observed mission start and its eventual termination. It is not an identifier supplied by the interceptor. The policy states are:
+**Choice:** Add a small ROS-independent policy under `src/osd/mission_state.*`. The tracker counts one display attempt from a locally observed start event through its eventual termination. The policy states are:
 
 | State | Meaning | Banner |
 |---|---|---|
@@ -86,7 +86,7 @@ A mission `true` evaluated against an already available disarmed/disconnected or
 
 **Why:** A remembered Boolean alone can resurrect a completed display when mode returns to OFFBOARD. Pending also avoids treating the initial ACRO reports during entry as a confirmed OFFBOARD loss.
 
-**Rejected alternatives:** A trigger-driven flag repeats the current defect. Showing a banner from OFFBOARD alone confuses interceptor missions with other OFFBOARD users. Requiring `Tracking=2` would couple the banner to target state and misrepresent a continuing interceptor mission after visual target loss.
+**Rejected alternatives:** A trigger-driven flag repeats the current defect. OFFBOARD alone does not identify a mission reported by the external publisher. Requiring `Tracking=2` would couple the banner to target state and hide a continuing mission reported by the external publisher after visual target loss.
 
 **Consequence:** After invalidation, a received `false` followed by a later `true` is required for another attempt. If that end event is missed, the banner can remain hidden during a subsequent real mission. This conservative re-arm rule is intentional because the existing Boolean has no timestamp or mission identifier. Trigger cancellation and mission status have no guaranteed global ordering. Process their locally received order without claiming to reconstruct the producer's original order.
 
@@ -126,7 +126,7 @@ Before handing an overlay to the display device, authorize both its video/contro
 
 ### 5. Make transitions and actual display results separately observable
 
-**Choice:** Log policy transitions with an overlay revision, local attempt counter, and monotonic event time. The attempt counter is diagnostic only and must not be presented as an interceptor-provided mission identifier. Use reasons such as `mission_true`, `offboard_confirmed`, `mission_false`, `offboard_lost`, `disarmed`, `disconnected`, `flight_status_stale`, `trigger_off`, and `trigger_dismiss`. Log successful banner changes with the displayed stream/round/source sequence and overlay revision. Keep `target_label=""` and avoid per-frame or unchanged-flight-report log repetition.
+**Choice:** Log policy transitions with an overlay revision, local attempt counter, and monotonic event time. The tracker assigns the attempt counter locally for diagnostics. Use reasons such as `mission_true`, `offboard_confirmed`, `mission_false`, `offboard_lost`, `disarmed`, `disconnected`, `flight_status_stale`, `trigger_off`, and `trigger_dismiss`. Log successful banner changes with the displayed stream/round/source sequence and overlay revision. Keep `target_label=""` and avoid per-frame or unchanged-flight-report log repetition.
 
 **Why:** The field investigation needed to distinguish a control event from the screen actually updating.
 
@@ -136,8 +136,8 @@ Before handing an overlay to the display device, authorize both its video/contro
 
 ## Risks / Trade-offs
 
-- **A tracker restart misses mission `true`.** Mitigation: start Unknown and keep the banner hidden. Document that another actual start event is required; do not infer active interception from mode alone.
-- **Interceptor death leaves a remembered `true` while flight status stays valid.** Mitigation: document this detection gap explicitly. Continue clearing on flight exit, disarm, disconnection, or expiry. Solving the remaining gap requires a separate publisher/interface change outside this proposal.
+- **A tracker restart misses mission `true`.** Mitigation: start Unknown and keep the banner hidden. Document that the next banner requires a new start event.
+- **The mission status publisher exits while the tracker remembers `true` and flight status stays valid.** Mitigation: document this detection gap explicitly. Continue clearing on flight exit, disarm, disconnection, or expiry. Solving the remaining gap requires a separate publisher/interface change outside this proposal.
 - **An end event or an OFFBOARD transition is never delivered.** Mitigation: compatible reliable subscriptions reduce transport loss while connected, but cannot recover missed history. Existing messages do not carry enough information for complete reconstruction.
 - **Cancellation arrives after a mission end on another topic.** Mitigation: keep Inactive idempotent so a repeated cancel does not erase an already received `false`. For genuinely ambiguous late starts, prefer a hidden banner over unsupported mission confirmation.
 - **Snapshot coalescing hides short transitions.** Mitigation: direct event delivery, deterministic rapid start/end tests, and ROS integration tests with events inside a 100 ms summary interval.

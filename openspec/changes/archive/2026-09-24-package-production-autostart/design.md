@@ -10,7 +10,7 @@
 
 目标是部署当前安装内容，配置逐字节一致，程序及子进程的 CPU 亲和性为 4–7。CPU 亲和性表示操作系统允许程序使用的核心集合。
 
-不重新编译，不打包源码、测试程序、RKNN Runtime 或基础系统库，不修改已有拦截程序服务，不自动发送跟踪触发命令。
+Packaging uses the existing build. Source, tests, RKNN Runtime, and base system libraries are outside the bundle. The installer leaves the separate `drone-interceptor.service` intact. Tracking triggers remain operator initiated.
 
 ## Decisions
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-实机进入拦截任务后，HUD 状态栏仍显示跟踪中；放电时电流带负号。目标是在不改跟踪算法和 ROS 接口的前提下，让状态栏按任务触发显示 `ON MISSION`，并让电流按正值读取。
+The on-screen status bar continues to show tracking when an external mission starts, and discharge current appears negative. The display change makes the status bar show `ON MISSION` on the mission trigger and displays the current as a positive magnitude. The existing tracking algorithm and ROS interfaces are used.
 
 节点已经订阅 `/fpv/tracker_trigger`，其中 `frame_id` 是控制字符串。目前只识别 `ON` 和 `OFF`。跟踪器处理一帧后，节点把同帧状态交给显示器；仅在状态变化时才向 `/fpv/tracker_state` 发布 `std_msgs/msg/Int8`。显示器的两条渲染路径共用布局。参考仓库在收到 `MISSION` 时仅把底部触发文字显示约两秒；本变更要求状态栏持续显示到下一次状态发布，因此不能直接复制参考仓库的限时逻辑。
 

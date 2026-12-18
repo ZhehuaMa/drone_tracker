@@ -36,7 +36,7 @@ Use the root README for setup and a minimal run. This index links to detailed gu
 
 ## Dated reports
 
-These records describe their original software, boards, models, inputs, and checks. Moving a report does not rerun its experiment or change its conclusions. Original report text and evidence identities are preserved, including reports originally written in Chinese. Artifact paths may refer to disposable output that no longer exists.
+These records describe their original software, boards, models, inputs, and checks. The reports retain their results and evidence identifiers. Artifact paths may refer to disposable output that no longer exists.
 
 | Report | Recorded scope |
 |---|---|

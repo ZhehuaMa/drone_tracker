@@ -94,7 +94,7 @@ The recorder SHALL attempt to admit the initiating ON once when its session open
 - **THEN** OFF and the final invalid target box are offered before sealing without waiting for inference or disk writes, and late old-round submissions cannot enter a later session
 
 #### Scenario: Delayed response in another module
-- **WHEN** the interceptor publishes its mission-stop response after the tracker has sealed the OFF session
+- **WHEN** the external mission status publisher sends its stop response after the tracker has sealed the OFF session
 - **THEN** that response is outside the recording interval and is not silently attached to a future session
 
 ### Requirement: Commands and observation boundaries are protected from sampling

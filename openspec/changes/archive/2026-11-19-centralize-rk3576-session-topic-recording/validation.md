@@ -49,7 +49,7 @@ Read-only SSH inspection identifies `firefly-production` as hostname `hzhy`,
 `HZ-RK3576_WuKong Board`, Ubuntu 22.04.5 ARM64, kernel
 `6.1.141-rt36`, GCC 11.4.0, 3.8 GiB RAM, no swap. The root filesystem is 57 GiB
 with approximately 11 GiB free at inspection. Tracker, diagnostics, bridge and
-interceptor services were running; none was changed during preflight.
+`drone-interceptor.service` were running. Preflight only read their state.
 
 System Runtime resolves to `/usr/lib/librknnrt.so`, reports 2.3.2
 (`429f97ae6b@2025-04-09T09:09:27`), and has SHA-256
@@ -194,7 +194,7 @@ speed claim.
 
 Each profile uses a fresh random localhost-only ROS domain. It writes a temporary
 camera YAML and uses the exact packaged CPU policy. The original tracker, bridge
-and interceptor services are stopped inside an exit-trapped SSH wrapper and
+and `drone-interceptor.service` are stopped inside an exit-trapped SSH wrapper and
 restored afterward. No production release link, camera YAML or CPU policy is
 modified. A fresh temporary diagnostic collector uses the same basic mode, CPU 6,
 100 ms synchronization, 64 MiB segments, 1 GiB quota and 5 GiB free-space guard.
@@ -353,7 +353,7 @@ Earlier attempts remain explicitly excluded from final healthy acceptance:
 | 6.4 | Multi-file readback, preserved evidence, injected quota/free/open/write/close/summary failures and partial pair failure |
 | 6.5 | Deployment/session guides distinguish file splitting, total quotas, shared free space and evidence retention |
 | 7.1 | Actual 100-library ARM64 package, shared-message resources, target-loader and real board checks |
-| 7.2 | Exact selected YAML/policy fingerprints; bridge/interceptor names; independent video settings and matched existing rollback tests |
+| 7.2 | Exact selected YAML/policy fingerprints; bridge and external mission topic names; independent video settings and matched existing rollback tests |
 | 7.3 | Missing/wrong-architecture rejection, package configuration tests and unchanged service/rollback contracts |
 | 7.4 | Build/parameter/deployment/architecture/HDMI/agent guides agree on sampled ON images and default disabled publication |
 | 8.1 | Final supported clean build: 69/69 plus native OS-limit check, exit 0; native/emulated boundaries recorded |

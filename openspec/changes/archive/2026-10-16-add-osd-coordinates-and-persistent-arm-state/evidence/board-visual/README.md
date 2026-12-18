@@ -18,4 +18,4 @@
 
 这是远程读取实际显示输出的可读性检查。没有测量显示器物理亮度、观看距离、环境光或现场视觉舒适度；不将这些未测项目称为通过。测试过程中不改显示器标定、正式配置或发布链接。
 
-本阶段退出码为 0。`restore.json` 和 `../board-after-visual.log` 确认 tracker、apm-bridge、drone-interceptor 恢复/保持 active，lightdm 保持原先 inactive；正式发布、配置及系统 Runtime 指纹不变。
+This step exited 0. The files `restore.json` and `../board-after-visual.log` show that the tracker, `apm-bridge.service`, and `drone-interceptor.service` were active afterward, while LightDM remained inactive. The release, configuration, and system runtime fingerprints matched the baseline.

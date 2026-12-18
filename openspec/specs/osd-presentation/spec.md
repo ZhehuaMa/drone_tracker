@@ -140,7 +140,7 @@ HUD 指视频上的文字和图形叠加。状态栏 SHALL 仅在本节点收到
 - **THEN** 状态栏显示 `ON MISSION`，后续视频帧或两秒触发提示到期不终止横幅
 
 #### Scenario: 新跟踪状态结束任务覆盖
-- **WHEN** 状态栏显示 `ON MISSION`，飞行确认持续有效，拦截器任务仍活动，且跟踪器发布状态 `3`
+- **WHEN** the status bar shows `ON MISSION`, flight confirmation remains valid, the received mission status is still active, and the tracker publishes state `3`
 - **THEN** 状态栏继续显示 `ON MISSION`，目标装饰仍按 TargetLost 的既有红色规则绘制
 
 #### Scenario: 非任务触发不覆盖状态栏

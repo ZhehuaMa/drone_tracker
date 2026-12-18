@@ -4,7 +4,7 @@
 
 ### Requirement: 任务触发覆盖 HUD 跟踪状态文字
 
-HUD 状态栏 SHALL 在收到 `/fpv/tracker_trigger` 的 `frame_id="MISSION"` 后显示 `ON MISSION`。此处的任务触发表示开始执行拦截任务，不是 `TrackerState` 的新数值。系统 SHALL 持续显示 `ON MISSION`，直到本节点下一次向 `/fpv/tracker_state` 发布新的跟踪状态值；随后 SHALL 显示该值对应的跟踪状态文字。状态值 `3` SHALL 继续表示 `TargetLost`，MUST NOT 解释为任务阶段。
+The on-screen status bar SHALL display `ON MISSION` after receiving `frame_id="MISSION"` on `/fpv/tracker_trigger`. This trigger signals an external mission start for display. The system SHALL keep showing `ON MISSION` until the node publishes a new tracking state on `/fpv/tracker_state`. It SHALL then show the label for that tracking state. State `3` SHALL continue to mean `TargetLost`.
 
 任务触发 SHALL 只覆盖状态栏文字，不得修改与视频帧配对的跟踪状态、目标框颜色和锁定样式。收到 `ON`、`OFF` 或其他非 `MISSION` 触发值 SHALL 不启动任务文字覆盖。两条 HDMI 渲染路径 SHALL 显示相同的任务文字。
 

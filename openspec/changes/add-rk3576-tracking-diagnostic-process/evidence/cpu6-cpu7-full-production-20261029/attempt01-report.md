@@ -6,7 +6,7 @@
 
 目前不能判断 CPU 6 与 CPU 7 哪个更适合完整生产负载。已经完成并保留一轮 CPU 6 实验，但相机场景没有可见气球，NanoTrack 始终未运行。它只能证明当前场景下的采集、检测、显示和录像等工作正常，不能当作包含目标跟踪的有效比较样本。
 
-还未执行 CPU 7 对照。目标没有就绪时继续重复相同场景，无法回答用户要求的完整负载比较。相机和全部实验进程已停止，正式部署、配置、模型、系统 Runtime、服务启用设置和已有 interceptor/bridge 进程保持原样。任务 7.3 继续未完成。
+The CPU 7 comparison had yet to run. Repeating the same scene without a ready target would not answer the full-load comparison. The camera and all experiment processes stopped. The installed release, configuration, models, system runtime, service enablement, and existing `drone-interceptor.service` and `apm-bridge.service` processes retained their initial state.Task 7.3 remained incomplete.
 
 ## 已执行的首轮
 

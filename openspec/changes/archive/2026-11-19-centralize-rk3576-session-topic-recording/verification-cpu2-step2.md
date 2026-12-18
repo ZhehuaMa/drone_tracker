@@ -272,7 +272,7 @@ The appendix below maps every requirement and every scenario to implementation a
 | Default application catalog and policies | Assessed; Fresh catalog exact-ID/default policy test and full typed transport across all 31 entries plus bench. |
 | Late radar publisher without graph rescanning | Assessed; Fresh transport() creates radar_target publisher after manager/session; existing fixed subscription connects. |
 | Unrelated topic | Assessed; Structural review: fixed compiled entries are the only subscription loop; catalog exact-ID test excludes unknown entries. No graph discovery path exists. |
-| Interceptor configured without its packaged profile | Assessed; Fresh configuration/name-override/remapping transport tests; startup configurable mission_start uses same validated ordinary name path. |
+| External mission input uses its built-in topic name | Assessed; Fresh configuration/name-override/remapping transport tests; startup configurable mission_start uses same validated ordinary name path. |
 | Duplicate resolved names | Assessed; Fresh configuration() duplicate-name rejection plus retained node invalid-recording-only tests. |
 | Runtime policy update | Assessed; Retained node configuration() tests runtime bag parameter guard and restart-required failure. |
 | Preview followed by two sessions | Assessed; Retained continuousCameraLifecycle and current two camera sessions: preview creates no bag. |

@@ -47,7 +47,7 @@
 - 在同一固定镜像、既有 ARM64 构建目录中独立运行 `osd_layout_tests`、`osd_hud_style_tests`、`osd_rssi_tests`、`osd_telemetry_tests`、`ros_osd_telemetry_tests`，**5/5 通过**，总耗时 12.00 秒。记录为 `evidence/verify-1-targeted-tests.txt`。没有重新构建或扩大测试范围。
 - `openspec validate replace-osd-temperature-and-battery-gauge-with-rssi --strict` 通过；`git diff --check` 通过。
 - 独立查看实际生产 HDMI 截图与检查脚本。四阶段中线填充像素数为 125、0、13、125，与 85%、过期、9%、OFF 后 85% 一致。跟踪冒烟取得状态 0、1、2，候选正常退出。
-- 比较 `evidence/board/before-fingerprints.txt` 与 `after-fingerprints.txt`，字节一致。保存恢复记录确认原 tracker/interceptor 服务均运行。
+- The files `evidence/board/before-fingerprints.txt` and `after-fingerprints.txt` matched byte for byte. The restoration record confirms that the production tracker and the separate `drone-interceptor.service` were both running.
 - 本轮仅做一次只读 SSH 状态复核，先加载 ROS 环境。`evidence/verify-1-board-status.txt` 再次确认两个服务 active/running、原版本链接及系统 Runtime 哈希。没有停止服务或重跑相机。
 - 原主工作区 `git status --short` 为空。本轮未提交、推送、同步主规格、归档或永久部署。
 

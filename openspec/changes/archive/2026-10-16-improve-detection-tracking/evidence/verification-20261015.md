@@ -85,7 +85,7 @@
 
 没有执行 Jetson、相机、HDMI、长期负载、线程消毒器或飞行验证。clang-tidy 和 clangd 未配置或不可用。这些是本次变更以外的验收或验证强度限制，没有将其计作已通过，也没有据此虚构缺失实现。
 
-已有 `service-before.json`、`service-after.json` 及 `final-service-status.txt` 记录正式跟踪和拦截服务恢复为 active/running，诊断服务保持 inactive。本轮审查没有连接或修改开发板，服务状态没有被本轮操作改变。
+The retained `service-before.json`, `service-after.json`, and `final-service-status.txt` show the production tracker and the separate `drone-interceptor.service` restored to active/running. The diagnostics service remained inactive.This review used only the retained evidence.
 
 ## 最终评估与后续交接
 

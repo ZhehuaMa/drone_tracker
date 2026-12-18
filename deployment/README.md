@@ -43,9 +43,10 @@ Attach the intended board over ADB and verify the development host's clock first
 
 With multiple devices, pass its explicit serial, for example
 `./deployment/sync-board-time.sh b31f8847ff67f9d1`. The script accepts only
-HZ-RK3576_WuKong Board and requires a root ADB shell. It temporarily stops running
-tracker/interceptor services, sets system/RTC time, checks readback and restores their
-original running states. Restoration is attempted on clock-setting failure as well.
+HZ-RK3576_WuKong Board and requires a root ADB shell. It temporarily stops
+`drone-tracker.service` and the separate `drone-interceptor.service` if they are running.
+It sets the system and hardware clocks, reads them back, and restores the original
+service states. Restoration is attempted on clock-setting failure as well.
 Run this tool on the development host, not inside the board.
 
 ## Install on a production board
@@ -200,8 +201,8 @@ pid=$(systemctl show -p MainPID --value drone-tracker.service)
 grep Cpus_allowed_list /proc/"$pid"/task/*/status
 ```
 
-Deployment leaves drone-interceptor.service, system librknnrt.so and the ROS installation
-unchanged.
+The separate `drone-interceptor.service`, system `librknnrt.so`, and ROS installation
+are managed outside the tracker deployment.
 
 ## Backups and rollback
 
@@ -344,9 +345,9 @@ restore the old lifecycle.
 
 ## Mission-banner startup and validation
 
-Start the tracker before the interceptor's mission-start event when mission display
-is required. The banner uses the existing `/fpv/mission_state` start/end events and
-fresh connected, armed `/mavros/state` with `guided=true`. A `MISSION` trigger or
+Start the tracker before the external mission status publisher sends the start event
+when mission display is required. The banner uses `/fpv/mission_state` start and end
+events and fresh connected, armed `/mavros/state` with `guided=true`. A `MISSION` trigger or
 OFFBOARD alone does not authorize it. Mission events do not expire; periodic flight
 status uses `osd.telemetry_timeout_ms` (default 2000 ms) and its original monotonic
 receipt time. Tracking-state changes do not control banner lifetime.
@@ -354,9 +355,9 @@ receipt time. Tracking-state changes do not control banner lifetime.
 A restart can miss the volatile start event and leave the banner hidden during a
 real mission. Cancellation or flight-authorization loss also requires a later
 received mission `false` followed by `true` before another attempt is eligible.
-Do not repeatedly publish `true` to bypass this boundary. Interceptor death without
-an end event cannot be detected while fresh armed OFFBOARD reports continue. These
-limitations follow from the existing external messages; this change adds no heartbeat.
+Do not repeatedly publish `true` to bypass this boundary. If the mission status
+publisher exits without an end event, the tracker cannot detect the exit while
+fresh armed OFFBOARD reports continue. The publisher sends state transitions only.
 
 Validate both `cached-overlay` and `legacy` on the identified production board with
 the configured camera and models. Use an isolated ROS domain for synthetic display
