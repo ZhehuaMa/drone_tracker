@@ -240,7 +240,7 @@ void realTracker() {
     require(tracker.isInitialized(), "真实 NanoTracker 初始化失败");
     cv::Rect2f box;
     const float confidence{tracker.update(frame, box)};
-    require(std::abs(confidence - 0.9f) < 1e-5f && std::abs(box.x - 49.5f) < 1e-4f && std::abs(box.y - 59.5f) < 1e-4f &&
+    require(std::abs(confidence - 0.9f) < 1e-5f && std::abs(box.x - 50.0f) < 1e-4f && std::abs(box.y - 60.0f) < 1e-4f &&
                 std::abs(box.width - 20) < 1e-4f && std::abs(box.height - 20) < 1e-4f,
             "真实公共后处理偏离固定参考");
     const auto prior{box};

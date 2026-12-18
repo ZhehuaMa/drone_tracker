@@ -15,7 +15,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from evaluate import evaluate, main
-from events import EVENT, reconcile
+from events import EVENT, reconcile, standalone_observations
 from integrity import HEADER, validate, pair_issues, publication_issues, catchup_issues
 from interpolation import interpolate
 from metrics import compute, distribution
@@ -39,6 +39,8 @@ def fixture(root):
     def event(kind, seq):
         values = [0] * 45
         values[:10] = [2, 256, kind, 0, 0, 3, 7, 0, seq, 1000 + seq]
+        if kind == 0:
+            values[40] = 3  # RunStart.values[6]: current standalone-box protocol.
         return EVENT.pack(*values)
     raw = record(1, event(0, 1) + event(1, 2)) + record(3, struct.pack("<I", 1))
     raw += record(2, struct.pack("<12Q", len(raw), 9999, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0))
@@ -139,6 +141,15 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(any("Changed evidence" in reason for reason in integrity["issues"]))
         self.assertTrue(any("CRC" in reason or "end missing" in reason for reason in integrity["issues"]))
 
+    def test_observation_protocol_selection(self):
+        def run(marker):
+            return [dict(type="RunStart", version=2, values=[0] * 6 + [marker])]
+        for marker in (0, 2):
+            self.assertFalse(standalone_observations(run(marker)))
+        self.assertTrue(standalone_observations(run(3)))
+        with self.assertRaisesRegex(ValueError, "Unknown observation protocol"):
+            standalone_observations(run(77))
+
     def test_unknown_version_rejected(self):
         manifest = read_run(self.run)["run"]; manifest["schema_version"] = 99
         write_json(self.run / "run.json", manifest)
@@ -171,6 +182,13 @@ class EvidenceTests(unittest.TestCase):
             self.assertTrue(publication_issues([changed], events, {1: frame}), field)
         self.assertTrue(publication_issues([], events, {1: frame}))
         self.assertTrue(publication_issues([publication, publication], events, {1: frame}))
+        events.insert(0, dict(type="RunStart", version=2, values=[0] * 6 + [3]))
+        for row in events[1:]:
+            row.update(flags=row["flags"] | 4, counts=[0], values=[4, frame["rebased_ns"]])
+        self.assertEqual(publication_issues([publication], events, {1: frame}), [])
+        events[-1]["values"][1] += 1000
+        issues = publication_issues([publication], events, {1: frame})
+        self.assertTrue(any("differs from capture time" in issue for issue in issues))
 
     def test_duplicate_and_missing_event_identities(self):
         source = self.run / "diagnostics" / "0.dtd"

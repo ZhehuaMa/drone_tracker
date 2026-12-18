@@ -48,6 +48,8 @@ enum class Type : std::uint16_t {
     JumpComparison,
     SourceContext,
     ObservationBbox,
+    // Retired on current RK3576, but retained at their original numeric IDs so
+    // archived paired-protocol events remain decodable.
     ObservationLos,
     LosPublishStart,
     LosPublishEnd,

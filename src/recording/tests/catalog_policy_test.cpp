@@ -8,12 +8,12 @@ namespace {
 void require(bool value, const char *message) { if (!value) { throw std::runtime_error(message); } }
 void catalog() {
     const auto entries{recording::topicCatalog()};
-    require(entries.size() == 31 && recording::topicCatalog(true).size() == 32, "profile size");
+    require(entries.size() == 30 && recording::topicCatalog(true).size() == 31, "profile size");
     const std::vector<std::string> expected{
         "body_imu", "gimbal", "odom", "rc_in", "flight_state", "extended_state", "battery", "pressure",
         "temperature", "low_level_feedback", "gimbal_mode", "trigger", "altitude", "gps_raw", "gps_fix",
         "failsafe", "motor_rpm", "control", "control_raw", "arm", "offboard", "tracker_state", "radar_state",
-        "mission_state", "mission_start", "target_bbox", "target_los", "tracker_image", "status_text",
+        "mission_state", "mission_start", "target_bbox", "tracker_image", "status_text",
         "radar_target", "radar_interceptor"};
     std::set<std::string> names{};
     for (std::size_t index{}; index < entries.size(); ++index) {
@@ -23,7 +23,10 @@ void catalog() {
         require(entry.type.find("/msg/") != std::string::npos, "generated type name");
         require(!entry.protected_event || entry.max_hz == 0, "sampled protected default");
         require((entry.source != recording::SourceKind::Subscription)
-            == (entry.id == "trigger" || entry.id == "target_bbox" || entry.id == "target_los"), "direct source");
+            == (entry.id == "trigger" || entry.id == "target_bbox"), "direct source");
+        if (entry.id == "target_bbox") {
+            require(entry.source == recording::SourceKind::DirectObservation, "standalone box source kind");
+        }
     }
 #define CHECK_GENERATED(id, package, type, file, name, time, source, hz, protect, qos, depth) \
     { package::msg::type message{}; (void)recording::retainedPayload(message); \
@@ -59,7 +62,7 @@ void policy() {
     require(sampler.select(100, 10000000), "100Hz boundary");
     require(!sampler.select(100, 10000001), "burst accepted");
     require(!sampler.select(100, 0), "elapsed-clock rollback burst");
-    require(sampler.select(100, 10000001, true), "OFF pair sampled");
+    require(sampler.select(100, 10000001, true), "OFF box sampled");
     require(sampler.select(0, 10000001), "zero Hz disabled entry");
     recording::Sampler sparse{};
     require(sparse.select(25, 5000000000LL) && !sparse.select(25, 5000000001LL), "sparse burst");

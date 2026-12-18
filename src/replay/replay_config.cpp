@@ -137,6 +137,7 @@ public:
         }
         return node.string();
     }
+    bool contains(const std::string &key) const { return keys_.count(key) != 0; }
     void finish() const {
         if (!keys_.empty()) {
             fail(field_ + "." + *keys_.begin(), "unknown field");
@@ -212,10 +213,13 @@ ReplayConfig readConfig(const std::filesystem::path &path) {
         constexpr double largest_float{std::numeric_limits<float>::max()};
         Map camera{root.take("camera"), "camera"};
         auto &t{c.tracker};
-        t.kf_fx = camera.number("fx", 0, largest, true);
-        t.kf_fy = camera.number("fy", 0, largest, true);
-        t.kf_cx0 = camera.number("cx", -largest, largest);
-        t.kf_cy0 = camera.number("cy", -largest, largest);
+        // Validate retired schema-1 settings without feeding them into the image-space predictor.
+        for (const auto *key : {"fx", "fy"}) {
+            if (camera.contains(key)) { camera.number(key, 0, largest, true); }
+        }
+        for (const auto *key : {"cx", "cy"}) {
+            if (camera.contains(key)) { camera.number(key, -largest, largest); }
+        }
         camera.finish();
         Map tracker{root.take("tracker"), "tracker"};
         t.target_class_id = tracker.integer("yolo_target_class_id", 0);
@@ -251,10 +255,10 @@ ReplayConfig readConfig(const std::filesystem::path &path) {
         t.dcf.sigma_factor = real("dcf_sigma_factor", 0, largest_float, true);
         t.dcf.eps = real("dcf_eps", 0, largest_float, true);
         t.kf_r_pos = tracker.number("kf_r_pos", 0, largest, true);
-        t.kf_r_size = tracker.number("kf_r_size", 0, largest, true);
         t.kf_q_a = tracker.number("kf_q_a", 0, largest);
-        t.kf_q_size = tracker.number("kf_q_size", 0, largest);
-        t.kf_history_len = tracker.integer("kf_history_len", 1);
+        if (tracker.contains("kf_r_size")) { tracker.number("kf_r_size", 0, largest, true); }
+        if (tracker.contains("kf_q_size")) { tracker.number("kf_q_size", 0, largest); }
+        if (tracker.contains("kf_history_len")) { tracker.integer("kf_history_len", 1); }
         tracker.finish();
         Map out{root.take("output"), "output"};
         c.directory = resolve(out.string("directory"));
@@ -275,11 +279,11 @@ ReplayConfig readConfig(const std::filesystem::path &path) {
 }
 void writeConfig(cv::FileStorage &out, const ReplayConfig &c) {
     const auto &t{c.tracker};
-    out << "schema_version" << 1 << "file" << c.file.string();
+    out << "schema_version" << 1;
     out << "models" << "{" << "yolo" << c.models.yolo << "template_backbone" << c.models.template_backbone
         << "search_backbone" << c.models.search_backbone << "head" << c.models.head << "}";
     out << "input" << "{" << "video" << c.video.string() << "fps" << c.fps << "max_frames" << c.max_frames << "}";
-    out << "camera" << "{" << "fx" << t.kf_fx << "fy" << t.kf_fy << "cx" << t.kf_cx0 << "cy" << t.kf_cy0 << "}";
+    out << "camera" << "{" << "}";
     out << "tracker" << "{" << "yolo_target_class_id" << t.target_class_id;
     out << "yolo_conf_threshold" << t.yolo_conf_threshold;
     out << "yolo_nms_threshold" << t.yolo_nms_threshold;
@@ -305,10 +309,7 @@ void writeConfig(cv::FileStorage &out, const ReplayConfig &c) {
     out << "dcf_sigma_factor" << t.dcf.sigma_factor;
     out << "dcf_eps" << t.dcf.eps;
     out << "kf_r_pos" << t.kf_r_pos;
-    out << "kf_r_size" << t.kf_r_size;
     out << "kf_q_a" << t.kf_q_a;
-    out << "kf_q_size" << t.kf_q_size;
-    out << "kf_history_len" << t.kf_history_len;
     out << "}" << "output" << "{" << "directory" << c.directory.string() << "}";
 }
 ReplayConfig commandConfig(int argc, const char *const *argv) {

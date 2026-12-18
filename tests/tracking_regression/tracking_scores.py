@@ -52,8 +52,8 @@ def _publication(row, events, frame_time):
                 event['run_id'], event['round_id'], event['update_id']) != identity:
             raise ValueError('publication evidence does not describe this capture-time update')
     if len(suppressed) == 1 and not payloads and not calls:
-        if suppressed[0]['prediction_us'] != frame_time:
-            raise ValueError('suppression refers to a different capture time')
+        # score_frames already joined this event by frame_time_us. Older writers
+        # recorded processing time in prediction_us even for standalone boxes.
         return 'publication_suppressed'
     if suppressed or len(payloads) != 1 or len(calls) != 1:
         raise ValueError('missing or ambiguous publication evidence')

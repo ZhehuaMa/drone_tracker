@@ -40,7 +40,10 @@ def verify(directory, source_root=None, *, verify_pixels=True):
         if Path(name).is_absolute() or not file.is_relative_to(directory.resolve()):
             raise ValueError(f'fixture.files.{name}: path escapes fixture')
         common.verify_hash(file, digest)
-    for required in ('clip.mkv', 'frames.jsonl', 'attitude.jsonl', 'algorithm.yaml'):
+    required_files = ['clip.mkv', 'frames.jsonl', 'algorithm.yaml']
+    if legacy:
+        required_files.append('attitude.jsonl')
+    for required in required_files:
         if required not in fixture['files']:
             raise ValueError(f'fixture.files.{required}: missing')
     if source_root is not None:
@@ -73,26 +76,29 @@ def verify(directory, source_root=None, *, verify_pixels=True):
             count += 1
         if count != len(frames):
             raise ValueError(f'clip.mkv: decoded count {count} != {len(frames)}')
-    attitudes = common.lines(directory / 'attitude.jsonl')
-    if not attitudes or (attitudes[0]['relative_us'] >= 0 if legacy else attitudes[0]['relative_us'] > 0):
-        raise ValueError('attitude.jsonl: initial attitude before boundary missing')
-    previous = None
-    for index, row in enumerate(attitudes):
-        common.validate_record(row, 'attitude')
-        if previous is not None and row['relative_us'] <= previous:
-            raise ValueError(f'attitude {index}: repeated/backwards relative_us')
-        if row['relative_us'] != row['source_header_us'] - fixture['source_epoch_us'] - fixture['start_us']:
-            raise ValueError(f'attitude {index}: header.stamp mapping mismatch')
-        if row['relative_us'] >= duration or (index and row['relative_us'] < 0):
-            raise ValueError(f'attitude {index}: outside selected interval')
-        q=row['orientation']
-        if len(q)!=4 or not all(math.isfinite(x) for x in q) or sum(x*x for x in q)==0:
-            raise ValueError(f'attitude {index}: orientation invalid')
-        for key in ('orientation_covariance','angular_velocity','angular_velocity_covariance',
-                    'linear_acceleration','linear_acceleration_covariance'):
-            if not all(math.isfinite(x) for x in row[key]):
-                raise ValueError(f'attitude {index}: {key} invalid')
-        previous = row['relative_us']
+    # Schema 1 is the legacy pose-driven protocol. Schema 2 standalone fixtures
+    # may omit attitude.jsonl; a supplied historical timeline remains checked.
+    if legacy or 'attitude.jsonl' in fixture['files']:
+        attitudes = common.lines(directory / 'attitude.jsonl')
+        if not attitudes or (attitudes[0]['relative_us'] >= 0 if legacy else attitudes[0]['relative_us'] > 0):
+            raise ValueError('attitude.jsonl: initial attitude before boundary missing')
+        previous = None
+        for index, row in enumerate(attitudes):
+            common.validate_record(row, 'attitude')
+            if previous is not None and row['relative_us'] <= previous:
+                raise ValueError(f'attitude {index}: repeated/backwards relative_us')
+            if row['relative_us'] != row['source_header_us'] - fixture['source_epoch_us'] - fixture['start_us']:
+                raise ValueError(f'attitude {index}: header.stamp mapping mismatch')
+            if row['relative_us'] >= duration or (index and row['relative_us'] < 0):
+                raise ValueError(f'attitude {index}: outside selected interval')
+            q=row['orientation']
+            if len(q)!=4 or not all(math.isfinite(x) for x in q) or sum(x*x for x in q)==0:
+                raise ValueError(f'attitude {index}: orientation invalid')
+            for key in ('orientation_covariance','angular_velocity','angular_velocity_covariance',
+                        'linear_acceleration','linear_acceleration_covariance'):
+                if not all(math.isfinite(x) for x in row[key]):
+                    raise ValueError(f'attitude {index}: {key} invalid')
+            previous = row['relative_us']
     algorithm=common.load(directory/'algorithm.yaml')
     from prepare_fixture import NANO_CONSTANTS
     if algorithm.get('nano_constants') != NANO_CONSTANTS:

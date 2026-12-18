@@ -118,13 +118,13 @@ def semantic_inputs(fixture, config):
     semantic_fixture.pop('selection_mode', None)
     semantic_fixture.pop('tool_sha256', None)
     group = {'identity_version': IDENTITY_VERSION,
-             'fixture': digest(semantic_fixture), 'attitude': manifest['files']['attitude.jsonl'],
+             'fixture': digest(semantic_fixture),
+             'attitude': manifest['files'].get('attitude.jsonl', 'standalone_no_pose'),
              'models': {key: effective[key]['sha256'] for key in MODEL_KEYS},
              'algorithm': digest(semantic_algorithm),
              'observations': {'protocol_version': 2,
-                 'publish_prediction': semantic_algorithm['parameters'].get('publish_prediction', False),
-                 'rate_filter_tau': semantic_algorithm['parameters'].get('los.rate_filter_tau', 0.12),
-                 'image_qos': 'best_effort/depth1', 'bag_topics': 'gimbal/odom/bbox/los/mavros_imu'}}
+                 'image_qos': 'best_effort/depth1',
+                 'bag_topics': 'gimbal/odom/bbox/mavros_imu'}}
     if 'ground_truth' in manifest:
         group['ground_truth'] = {
             'schema_version': manifest['ground_truth']['schema_version'],
@@ -132,7 +132,6 @@ def semantic_inputs(fixture, config):
             'scoring_version': tracking_scores.SCORING_VERSION,
             'scorer_sha256': common.sha256(Path(tracking_scores.__file__)),
         }
-        group['observations']['publish_prediction'] = False
     provenance = {'fixture_manifest_sha256': common.sha256(fixture / 'fixture.json'),
                   'algorithm_file_sha256': common.sha256(fixture / 'algorithm.yaml'),
                   'fixture_directory': str(fixture.resolve()), 'models': locations,

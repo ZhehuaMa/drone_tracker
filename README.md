@@ -1,6 +1,6 @@
 # drone_tracker
 
-`drone_tracker` is a C++17 ROS 2 package for detecting and tracking a target in camera or video frames. It is intended for robotics developers integrating visual tracking with gimbal and vehicle pose data. YOLO finds the configured target class. NanoTrackV3 follows it between detections. Optional center smoothing and a Kalman filter stabilize and predict the output while accounting for camera rotation.
+`drone_tracker` is a C++17 ROS 2 package for detecting and tracking a target in camera or video frames. It is intended for robotics developers integrating visual tracking with vehicle telemetry and target-box consumers. YOLO finds the configured target class. NanoTrackV3 follows it between detections. Optional center smoothing and an image-space center filter stabilize and predict the output from pixels and frame times.
 
 The `rk3576` branch supports RK3576 camera capture, local MJPEG video, HDMI display, recording, and diagnostics. MJPEG stores each frame as an independent JPEG image. The `jetson` branch is the reference implementation for NVIDIA Jetson. Hardware dependencies stay inside their respective platform implementations.
 
@@ -78,7 +78,7 @@ through ADB, pauses the tracker, and restores it when the viewer closes. See the
 [focus viewer guide](docs/operations/RK3576_CAMERA_FOCUS.md) for dependencies,
 explicit board selection, and recovery.
 
-The ROS interfaces include `/fpv/gimbal`, `/fpv/odom`, `/fpv/tracker_trigger`, `/fpv/target_bbox`, `/fpv/tracker_image`, and `/fpv/tracker_state`. RK3576 also publishes `/fpv/target_los`, the camera-to-target direction and angular rates. Read the [observation contract](src/platform/README.md#rk3576-paired-target-observations) for timestamps, validity, message fields, and delivery rules.
+The ROS interfaces include `/fpv/gimbal`, `/fpv/odom`, `/fpv/tracker_trigger`, `/fpv/target_bbox`, `/fpv/tracker_image`, and `/fpv/tracker_state`. Read the [observation contract](src/platform/README.md#rk3576-standalone-target-observations) for timestamps, validity, message fields, and delivery rules.
 
 ## Repository navigation
 

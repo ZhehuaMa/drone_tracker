@@ -76,6 +76,21 @@ def event_reason(event):
     return _name(event, "reason", REASON_NAMES, REASON_ZH)
 
 
+def standalone_observations(events):
+    """Read the append-only run marker; unmarked format 2 remains paired."""
+    standalone = False
+    for event in events:
+        version = event.get("version", 1)
+        if version not in (1, 2):
+            raise ValueError(f"unsupported diagnostic format {version}")
+        if version == 2 and event_type(event) == "RunStart":
+            marker = _array(event, "values", 6)
+            if marker not in (0, 2, 3):
+                raise ValueError(f"unknown observation protocol {marker}")
+            standalone = marker == 3
+    return standalone
+
+
 def _number(value, field):
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"{field}: expected integer, got {value!r}")
@@ -169,18 +184,23 @@ def _is_clear(event):
 
 
 def observation_issues(events):
-    """Require both payloads and both topic calls for each format-2 observation.
-
-    A missing topic is missing evidence, not a known invalid LOS sample. Legacy
-    records do not contain this protocol and retain their established checks.
-    """
-    groups = defaultdict(lambda: defaultdict(list))
-    payload_types = {"ObservationBbox", "ObservationLos"}
-    frame_calls = {"PublishStart", "PublishEnd", "LosPublishStart", "LosPublishEnd"}
-    control_calls = {"ControlBboxStart", "ControlBboxEnd", "ControlLosStart", "ControlLosEnd"}
+    """Check each format-2 record under its paired or standalone protocol."""
+    legacy_pair = not standalone_observations(events)
     issues = []
+    payload_types = {"ObservationBbox", "ObservationLos"} if legacy_pair else {"ObservationBbox"}
+    frame_calls = ({"PublishStart", "PublishEnd", "LosPublishStart", "LosPublishEnd"}
+                   if legacy_pair else {"PublishStart", "PublishEnd"})
+    control_calls = ({"ControlBboxStart", "ControlBboxEnd", "ControlLosStart", "ControlLosEnd"}
+                     if legacy_pair else {"ControlBboxStart", "ControlBboxEnd"})
+    groups = defaultdict(lambda: defaultdict(list))
+    capture_times = {}
     for event in events:
         kind = event_type(event)
+        if kind == "UpdateEnd" and event.get("flags", 0) & 4:
+            capture_times[identity(event)] = event["frame_time_us"]
+        if not legacy_pair and kind in {"ObservationLos", "LosPublishStart", "LosPublishEnd",
+                                        "ControlLosStart", "ControlLosEnd"}:
+            issues.append({"reason": "unexpected_standalone_los", "event": evidence(event)})
         if event.get("version", 1) < 2 or kind not in payload_types | frame_calls | control_calls:
             continue
         key = (event.get("run_id", 0), event.get("round_id", 0), _array(event, "values", 0))
@@ -196,11 +216,16 @@ def observation_issues(events):
                            "counts": {kind: len(kinds.get(kind, [])) for kind in sorted(expected | kinds.keys())}})
             continue
         rows = [kinds[kind][0] for kind in sorted(expected)]
-        bbox, los = kinds["ObservationBbox"][0], kinds["ObservationLos"][0]
+        bbox = kinds["ObservationBbox"][0]
         stamp = bbox.get("stamp_ns", _array(bbox, "values", 1))
         if (type(stamp) is not int or stamp <= 0 or any(
                 event.get("stamp_ns", _array(event, "values", 1)) != stamp for event in rows)):
             issues.append({"reason": "observation_timestamp_mismatch", "identity": key})
+        if not legacy_pair and not control and any(
+                not event.get("flags", 0) & 4 or event.get("frame_time_us", 0) * 1000 != stamp
+                or capture_times.get(identity(event), event.get("frame_time_us")) != event.get("frame_time_us")
+                or _array(event, "counts", 0) != 0 for event in rows):
+            issues.append({"reason": "observation_capture_time_mismatch", "identity": key})
         updates = {event.get("update_id", 0) for event in rows}
         if ((control and updates != {0}) or (not control and (len(updates) != 1 or 0 in updates))
                 or any(bool(event.get("flags", 0) & 32768) != control for event in rows)):
@@ -208,7 +233,8 @@ def observation_issues(events):
         if control and any(event.get(field, 0) for event in rows
                            for field in ("capture_id", "tracker_frame_id", "request_id")):
             issues.append({"reason": "control_observation_has_frame_identity", "identity": key})
-        for payload in (bbox, los):
+        payloads = (bbox, kinds["ObservationLos"][0]) if legacy_pair else (bbox,)
+        for payload in payloads:
             values = payload.get("observation_values")
             if (not isinstance(values, list) or len(values) != 4
                     or not all(type(value) in (int, float) and math.isfinite(value) for value in values)):
@@ -216,7 +242,9 @@ def observation_issues(events):
                                "type": event_type(payload)})
             if control and payload.get("flags", 0) & 16:
                 issues.append({"reason": "control_observation_valid", "identity": key})
-        for prefix in (("ControlBbox", "ControlLos") if control else ("Publish", "LosPublish")):
+        prefixes = (("ControlBbox", "ControlLos") if control else ("Publish", "LosPublish")) \
+            if legacy_pair else (("ControlBbox",) if control else ("Publish",))
+        for prefix in prefixes:
             if kinds[prefix + "End"][0]["mono_ns"] < kinds[prefix + "Start"][0]["mono_ns"]:
                 issues.append({"reason": "observation_call_time_backwards", "identity": key, "type": prefix})
     return issues
@@ -304,28 +332,30 @@ def compute(events, inputs, clock, complete=True, windows=None):
                 issues.append({"reason": "ambiguous_output", "event": evidence(event)})
             outputs[key] = event
     observation_v2 = any(e.get("version", 1) >= 2 for e in normalized)
+    legacy_pair = not standalone_observations(normalized)
     payloads = {}
     for event in normalized:
-        if event["_type"] in ("ObservationBbox", "ObservationLos"):
+        if event["_type"] in ({"ObservationBbox", "ObservationLos"} if legacy_pair else {"ObservationBbox"}):
             key = (event.get("run_id", 0), event.get("round_id", 0), _array(event, "values", 0), event["_type"])
             if key in payloads:
                 issues.append({"reason": "duplicate_observation_payload", "event": evidence(event)})
             payloads[key] = event
     for event in normalized:
-        if event["_type"] in ("PublishEnd", "LosPublishEnd") and event.get("version", 1) >= 2:
-            kind = "ObservationBbox" if event["_type"] == "PublishEnd" else "ObservationLos"
+        if event["_type"] in ({"PublishEnd", "LosPublishEnd"} if legacy_pair else {"PublishEnd"}) \
+                and event.get("version", 1) >= 2:
+            kind = "ObservationLos" if event["_type"] == "LosPublishEnd" else "ObservationBbox"
             payload = payloads.get((event.get("run_id", 0), event.get("round_id", 0),
                                     _array(event, "values", 0), kind))
             if payload:
                 event["observation_values"] = payload.get("observation_values")
                 event["observation_valid"] = bool(payload.get("flags", 0) & 16)
                 event["stamp_ns"] = payload.get("stamp_ns", _array(payload, "values", 1))
-    _pair(normalized, "LosPublishStart", "LosPublishEnd", "update_id", issues)
+    if legacy_pair:
+        _pair(normalized, "LosPublishStart", "LosPublishEnd", "update_id", issues)
     for event in normalized:
-        if event["_type"] in ("LosPublishEnd", "ControlBboxEnd", "ControlLosEnd") and (
+        if event["_type"] in ({"ControlBboxEnd", "ControlLosEnd"} if legacy_pair else {"ControlBboxEnd"}) and (
                 event["_reason"] != "None" or not event.get("flags", 0) & 128):
-            issues.append({"reason": "los_publication_error" if event["_type"] == "LosPublishEnd"
-                           else "control_publication_error", "event": evidence(event)})
+            issues.append({"reason": "control_publication_error", "event": evidence(event)})
     pubs = []
     for event in normalized:
         if event["_type"] == "PublishEnd":
@@ -451,8 +481,11 @@ def compute(events, inputs, clock, complete=True, windows=None):
         for pub in window_pubs:
             source = input_by_time.get(pub.get("frame_time_us")) if pub.get("flags", 0) & 4 else None
             age = (pub["mono_ns"] - (m0 + source["relative_us"] * 1000)) / 1e6 if source else None
-            prediction = pub.get("prediction_us") if pub.get("flags", 0) & 8 else None
-            lag = (pub["mono_ns"] - (m0 + (prediction - e0) * 1000)) / 1e6 if prediction is not None else None
+            if legacy_pair:
+                reference_ns = pub["prediction_us"] * 1000 if pub.get("flags", 0) & 8 and pub.get("prediction_us") is not None else None
+            else:
+                reference_ns = pub.get("stamp_ns")
+            lag = (pub["mono_ns"] - (m0 + reference_ns - e0 * 1000)) / 1e6 if reference_ns is not None else None
             age_samples.append({"event": evidence(pub), "fixture_frame_id": source.get("fixture_frame_id") if source else None,
                                 "value_ms": age, "reason": None if source else "source_identity_unknown"})
             lag_samples.append({"event": evidence(pub), "value_ms": lag,
@@ -503,8 +536,11 @@ def compute(events, inputs, clock, complete=True, windows=None):
         los_pubs = [e for e in normalized if e["_type"] == "LosPublishEnd" and inside(e)]
         metrics["los_valid_count"] = _descriptor(window, "count", len(los_pubs), record_complete,
             value=sum(bool(e.get("observation_valid")) for e in los_pubs))
-        if not observation_v2:
-            metrics["los_valid_count"].update(availability="unavailable", reason="historical_field_absent", value=None)
+        for label in ("los_publication_count", "los_valid_count"):
+            if not observation_v2:
+                metrics[label].update(availability="unavailable", reason="historical_field_absent", value=None)
+            elif not legacy_pair:
+                metrics[label].update(availability="not_applicable", reason="standalone_protocol", value=None)
         metrics["published_float_box"] = _descriptor(window, "pixels", len(window_pubs), record_complete,
             samples=[dict(evidence(e), box=e.get("observation_values"), stamp_ns=e.get("stamp_ns")) for e in window_pubs])
         if not observation_v2:

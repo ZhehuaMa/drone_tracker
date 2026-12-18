@@ -124,7 +124,7 @@ void wait(const std::shared_ptr<Gate> &gate, bool publication) {
         return publication ? gate->published >= 1 : gate->entered >= 1;
     }), "受控检测事件未发生");
 }
-TrackerOutput scenario(bool legacy, bool fail_init, bool fail_search) {
+TrackerOutput scenario(bool legacy, bool fail_init, bool fail_search, bool enable_dcf = false) {
     auto gate{std::make_shared<Gate>()};
     auto trace{std::make_shared<Trace>()};
     trace->fail_init = fail_init;
@@ -139,8 +139,7 @@ TrackerOutput scenario(bool legacy, bool fail_init, bool fail_search) {
     components.nano_preprocessor = std::make_unique<NanoPre>(std::move(inner), trace);
     components.compatibility = std::make_unique<Compatibility>();
     TrackerSettings settings{};
-    settings.enable_dcf = false;
-    settings.kf_fx = settings.kf_fy = 100;
+    settings.enable_dcf = enable_dcf;
     auto tracker{HybridTracker::CreateInstance(settings, std::move(components))};
     // 先于 tracker 析构解除阻塞；断言失败时也不会让 worker 遗留。
     struct Release {
@@ -186,6 +185,9 @@ int main() {
             && old.display_box.width == current.display_box.width
             && old.display_box.height == current.display_box.height,
             "新旧受控恢复输出不同");
+    }
+    for (const bool enable_dcf : {false, true}) {
+        scenario(false, false, false, enable_dcf);
     }
     std::cout << "真实 HybridTracker 初始化失败、补帧失败后继续和恢复成功检查通过\n";
 }

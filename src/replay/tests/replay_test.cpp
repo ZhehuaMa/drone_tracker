@@ -53,20 +53,47 @@ void configurations() {
     const auto original{read(REPLAY_EXAMPLE)};
     write(root / "config.yaml", original);
     const auto c{config()};
-    require(c.fps == 30 && c.tracker.dcf.model_sz == 96 && c.tracker.kf_fx == 800 && c.models.backbone.empty() &&
+    require(c.fps == 30 && c.tracker.dcf.model_sz == 96 && c.models.backbone.empty() &&
                 c.tracker.yolo_engine_path.empty(),
             "配置映射不完整");
     cv::FileStorage snapshot{".json", cv::FileStorage::WRITE | cv::FileStorage::MEMORY | cv::FileStorage::FORMAT_JSON};
     writeConfig(snapshot, c);
     const auto saved{snapshot.releaseAndGetString()};
-    require(saved.find("dcf_eps") != std::string::npos && saved.find("kf_history_len") != std::string::npos,
+    require(saved.find("dcf_eps") != std::string::npos && saved.find("kf_q_a") != std::string::npos,
             "配置快照缺参数");
     const auto cwd{std::filesystem::current_path()};
     std::filesystem::current_path(root);
     const auto relative{readConfig("config.yaml")};
     std::filesystem::current_path(cwd);
     require(relative.models.yolo == c.models.yolo, "路径依赖工作目录");
+    const auto legacy{replace(replace(original, "camera: {}",
+        "camera: {fx: 800., fy: 800., cx: 320., cy: 256.}"), "  kf_q_a: 50000.0",
+        "  kf_q_a: 50000.0\n  kf_r_size: 4.0\n  kf_q_size: 1000.0\n  kf_history_len: 60")};
+    write(root / "legacy.yaml", legacy);
+    const auto previous{readConfig(root / "legacy.yaml")};
+    require(previous.fps == c.fps && previous.max_frames == c.max_frames && previous.video == c.video
+        && previous.tracker.kf_q_a == c.tracker.kf_q_a && previous.tracker.kf_r_pos == c.tracker.kf_r_pos,
+        "legacy replay changed the frame schedule or center tuning");
+    const auto yaml{[](const ReplayConfig &input) {
+        cv::FileStorage output{".yaml", cv::FileStorage::WRITE | cv::FileStorage::MEMORY};
+        writeConfig(output, input);
+        return output.releaseAndGetString();
+    }};
+    const auto normalized{yaml(previous)};
+    write(root / "normalized.yaml", normalized);
+    const auto restored{readConfig(root / "normalized.yaml")};
+    require(yaml(restored) == normalized && restored.video == previous.video && restored.fps == previous.fps
+        && restored.max_frames == previous.max_frames && restored.tracker.enable_dcf == previous.tracker.enable_dcf,
+        "replay settings changed during YAML round trip");
+    for (const auto *key : {"fx:", "fy:", "cx:", "cy:", "kf_r_size:", "kf_q_size:", "kf_history_len:"}) {
+        require(normalized.find(key) == std::string::npos, "retired setting in normalized replay configuration");
+    }
     const std::vector<std::string> invalid{
+        replace(original, "camera: {}", "camera: {unknown: 1}"),
+        replace(original, "kf_q_a:", "kf_q_unknown:"),
+        original + "\nfile: provenance.yaml\n",
+        replace(legacy, "kf_history_len: 60", "kf_history_len: 0"),
+        replace(legacy, "fx: 800.", "fx: -1."),
         replace(original, "schema_version: 1", "schema_version: 2"),
         replace(original, "  fps: 30.0", ""),
         replace(original, "  fps: 30.0", "  fps: 30.0\n  fps: 25.0"),
@@ -311,8 +338,8 @@ void compatibility() {
                         .value->copyFrom(cv::Mat{80, 100, CV_8UC1, cv::Scalar{42}}, 1000000)
                         .value;
     require(tracker->update(context).consumed, "拒绝帧污染时间，或跨创建器灰度被拒绝");
-    require(!tracker->update(context).consumed && tracker->lastNanoBox().width <= 0 && tracker->lastNanoScore() < 0,
-            "重复帧未拒绝，或残留上一帧诊断");
+    require(tracker->update(context).consumed && tracker->lastNanoBox().width <= 0 && tracker->lastNanoScore() < 0,
+            "Repeated frame did not preserve independent output or clear stale diagnostics");
 }
 void pipeline(bool dcf) {
     auto c{config()};
@@ -387,6 +414,7 @@ void finalWaitAndStartup() {
     control->cv.notify_all();
     require(run.get() == 0 && control->destroyed == 1, "末帧释放失败");
     cv::FileStorage result{(c.directory / "run.json").string(), cv::FileStorage::READ};
+    require(result["configuration"]["file"].string() == c.file.string(), "report lost source configuration path");
     require(result["input"]["submitted_frames"].string() == "1", "末尾增加虚拟帧");
     d.check_diagnostics = [] {};
     c.directory = root / "startup";

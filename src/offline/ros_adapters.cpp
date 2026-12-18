@@ -38,7 +38,7 @@ RosAdapters::RosAdapters(const MessageSource &source, rclcpp::Node &production) 
         trigger_ = node->create_publisher<std_msgs::msg::Header>(resolve("/fpv/tracker_trigger"),
             rclcpp::QoS{rclcpp::KeepLast{1}}.best_effort());
     }
-    for (const char *topic : {"/fpv/target_bbox", "/fpv/target_los", "/fpv/tracker_image",
+    for (const char *topic : {"/fpv/target_bbox", "/fpv/tracker_image",
                              "/fpv/tracker_state", "/mavros/statustext/send"}) {
         output_topics_.push_back(resolve(topic));
     }

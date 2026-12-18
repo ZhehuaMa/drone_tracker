@@ -24,7 +24,7 @@ def read_session(directory):
     counts = Counter()
     trigger_values = []
     image_stamps = []
-    pair_stamps = {'/fpv/target_bbox': [], '/fpv/target_los': []}
+    box_stamps = []
     final_valid = {}
     errors = []
     while reader.has_next():
@@ -39,8 +39,8 @@ def read_session(directory):
             valid = stamp.sec >= 0 and stamp.nanosec < 1_000_000_000 and stamp_ns(stamp) != 0
             if valid and stamp_ns(stamp) != timestamp:
                 errors.append(f'{topic}: source timestamp changed')
-        if topic in pair_stamps:
-            pair_stamps[topic].append(timestamp)
+        if topic == '/fpv/target_bbox':
+            box_stamps.append(timestamp)
             final_valid[topic] = bool(message.header.frame_id)
         if topic == '/fpv/tracker_image':
             image_stamps.append(timestamp)
@@ -51,8 +51,8 @@ def read_session(directory):
                 errors.append('control vector changed')
         if topic == '/fpv/low_level_feedback' and list(message.motor_speeds) != [100, 200, 300, 400]:
             errors.append('feedback vector changed')
-    if pair_stamps['/fpv/target_bbox'] != pair_stamps['/fpv/target_los']:
-        errors.append('observation pair timestamps/counts differ')
+    if '/fpv/target_los' in types:
+        errors.append('removed LOS topic metadata exists')
     if summary is not None:
         for topic, counters in summary['topics'].items():
             offered = (counters['accepted'] + counters['policy_skipped'] + counters['byte_limited']
@@ -72,7 +72,7 @@ def read_session(directory):
             if not image_stamps and image_names.intersection(types):
                 errors.append('unobserved image topic metadata exists')
     return dict(path=str(directory), counts=dict(counts), triggers=trigger_values,
-                image_stamps=image_stamps, final_pair_valid=final_valid,
+                image_stamps=image_stamps, final_box_valid=final_valid,
                 phase=summary['phase'] if summary else 'legacy_no_summary',
                 files=len(list(directory.glob('*.db3'))), errors=errors)
 

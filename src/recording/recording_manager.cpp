@@ -103,7 +103,7 @@ std::string RecordingManager::metadata(std::uint64_t round, std::int64_t start_n
             << ",\"type\":" << BagSession::jsonString(value.type) << ",\"timestamp_rule\":"
             << BagSession::jsonString(value.timestamp == TimestampRule::Header ? "H" : value.timestamp == TimestampRule::Stamp ? "S" : "R")
             << ",\"source_kind\":" << BagSession::jsonString(value.source == SourceKind::Subscription ? "subscription"
-                : value.source == SourceKind::Pair ? "direct_pair" : "direct_trigger")
+                : value.source == SourceKind::DirectObservation ? "direct_observation" : "direct_trigger")
             << ",\"delivery\":" << BagSession::jsonString(value.delivery == Delivery::BestEffort ? "best_effort"
                 : value.delivery == Delivery::Retained ? "reliable_transient_local"
                 : value.delivery == Delivery::Direct ? "direct" : "reliable_volatile")
@@ -152,21 +152,20 @@ void RecordingManager::cancelPendingStart() noexcept {
     pending_on_.clear();
     pending_overflow_ = 0;
 }
-void RecordingManager::submitObservationPair(std::uint64_t round,
-    std::shared_ptr<vision_msgs::msg::Detection2D> bbox,
-    std::shared_ptr<geometry_msgs::msg::TwistStamped> los, bool final_off) {
+void RecordingManager::submitObservation(std::uint64_t round,
+    std::shared_ptr<vision_msgs::msg::Detection2D> bbox, bool final_off) {
     const auto handle{capture()}; if (!handle || handle->round_id != round) { return; }
     std::lock_guard<std::mutex> lock{handle->mutex}; if (handle->sealed) { return; }
-    const auto &first{entry("target_bbox")}; const auto &second{entry("target_los")};
-    handle->bag->note(first.name, "offered", StampFallback::None, true);
-    handle->bag->note(second.name, "offered", StampFallback::None, true);
+    const auto &observation{entry("target_bbox")};
+    handle->bag->note(observation.name, "offered", StampFallback::None, true);
     if (!handle->samplers["observations"].select(config_.observations_max_hz, monotonicNs(), final_off)) {
-        handle->bag->note(first.name, "policy"); handle->bag->note(second.name, "policy"); return;
+        handle->bag->note(observation.name, "policy"); return;
     }
-    const auto receipt{system_clock_.now().nanoseconds()}; const auto stamp{selectStamp(bbox->header.stamp, receipt)};
-    handle->bag->note(first.name, "stamp", stamp.fallback); handle->bag->note(second.name, "stamp", stamp.fallback);
-    handle->bag->submitPair(bbox, los, rclcpp::Time{stamp.nanoseconds}, retainedPayload(*bbox), retainedPayload(*los),
-        first.name, second.name, final_off);
+    const auto receipt{system_clock_.now().nanoseconds()};
+    const auto stamp{selectStamp(bbox->header.stamp, receipt)};
+    handle->bag->note(observation.name, "stamp", stamp.fallback);
+    const auto bytes{retainedPayload(*bbox)};
+    handle->bag->submit(std::move(bbox), observation.name, rclcpp::Time{stamp.nanoseconds}, bytes, final_off);
 }
 void RecordingManager::seal(const std::string &reason) noexcept {
     std::lock_guard<std::mutex> lock{mutex_}; if (!active_) { return; }

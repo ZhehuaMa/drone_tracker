@@ -6,7 +6,7 @@ This directory contains ROS parameter templates. Copy a template into your own c
 
 `execution.mode` defaults to `Online`. Set it to `Offline` in the same parameter
 file to run recorded inputs. Shared `tracker.*` model paths, camera geometry,
-`publish_prediction`, `los.rate_filter_tau`, and `visualized_result` remain authoritative.
+and `visualized_result` remain authoritative.
 Set `diagnostics.mode` to `basic` or `detail` and provide the `offline.*` fields
 shown in the [Offline guide](../docs/operations/RK3576_OFFLINE.md). Relative Offline
 paths use the parameter file's directory. Dormant Offline paths are ignored in
@@ -20,7 +20,7 @@ every received message. A 200 Hz IMU limited to 100 Hz selects samples at least
 10 ms apart; reception and decoding still consume resources. Sampling uses
 elapsed monotonic time, while bag indexing preserves valid source time and uses
 captured system-clock receipt time only for headerless messages or diagnosed
-invalid stamps. Use `bag.observations.max_hz` for the bbox/LOS pair. All recording
+invalid stamps. Use `bag.observations.max_hz` for ordinary target boxes. All recording
 settings require restart. See the [session recording guide](../docs/operations/RK3576_SESSION_RECORDING.md)
 for the catalog, protected events, image byte limits, queue limits and storage policy.
 
@@ -36,7 +36,12 @@ See the [camera recording guide](../src/platform/rk3576/recording/README.md#buil
 
 The camera templates derive focal values from the configured lens and pixel pitch. This approximation does not establish measured angular accuracy. Model, capture, clock, display, and recording settings are fixed at startup; restart the node after changing them. The [platform guide](../src/platform/README.md#camera-sources-and-configuration) explains supported fields and constraints.
 
-RK3576 target observations use `publish_prediction=false` and `los.rate_filter_tau=0.12` by default. Both are startup-only parameters. Both platforms resolve intrinsics in delivered-image pixels, independent of HDMI dimensions. See [platform observations](../src/platform/README.md#rk3576-paired-target-observations) for time modes, message fields, QoS and bag migration.
+RK3576 target observations are always capture-time boxes. Remove retired
+`publish_prediction`, `los.rate_filter_tau`, and `bag.topics.target_los.*`
+overrides from local profiles. RK3576 does not create `/fpv/target_los`. Both
+platforms resolve intrinsics in delivered-image pixels, independent of HDMI
+dimensions. See [platform observations](../src/platform/README.md#rk3576-standalone-target-observations)
+for time, validity, QoS and bag behavior.
 
 ## Lens and image geometry
 
@@ -70,5 +75,7 @@ physical fields explicitly; it never borrows unrelated default camera geometry.
 Remove `camera.cx/cy` from old ROS files: both platforms always calculate the
 center from delivered resolution. Lens, geometry, and focal changes require a
 node restart. For rollback, restore the previous binary together with its
-previous explicit-four-value RK3576 configuration. Standalone
-`replay_fp16.yaml` and `replay_int8.yaml` retain all four explicit intrinsics.
+previous RK3576 configuration. The standalone `replay_fp16.yaml` and
+`replay_int8.yaml` files keep an empty `camera` map for configuration
+compatibility. Their tracking prediction uses pixel motion and frame times only;
+remove old `fx/fy/cx/cy` overrides from local replay files.

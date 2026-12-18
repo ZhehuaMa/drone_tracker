@@ -3,7 +3,7 @@ from collections import Counter
 import math
 import statistics
 
-from events import identity
+from events import identity, standalone_observations
 
 
 def descriptor(value, unit, count, window, complete=True, reason=None, **extra):
@@ -101,17 +101,25 @@ def compute(run, events, frames, integrity, settings):
         if invalid_start is not None and invalid_start < end:
             invalid_spans.append((end - max(start, invalid_start)) / 1e6)
         count("max_invalid_span_ms", max(invalid_spans, default=0), "ms", len(invalid_spans))
-        los = [row for row in publications if row["type"] == "geometry_msgs/msg/TwistStamped"
-               and not row["control"] and row["success"] and inside(row["end_ns"])]
-        count("los_publication_count", len(los))
-        count("los_valid_count", sum(bool(row.get("valid")) and all(math.isfinite(v)
-              for v in row.get("observation", [])) for row in los))
         count("off_notification_count", sum(row["control"] and row["type"] == "vision_msgs/msg/Detection2D"
               and inside(row["end_ns"]) for row in publications))
         chosen = [row for row in events if inside(row["mono_ns"])]
         count("observation_suppressed_count", sum(row["type"] == "ObservationSuppressed" for row in chosen))
         count("failed_publication_attempt_count", sum(not row["success"] and inside(row["start_ns"])
               for row in publications))
+        los = [row for row in publications if row["type"] == "geometry_msgs/msg/TwistStamped"
+               and not row["control"] and row["success"] and inside(row["end_ns"])]
+        count("los_publication_count", len(los))
+        count("los_valid_count", sum(bool(row.get("valid")) and all(math.isfinite(v)
+              for v in row.get("observation", [])) for row in los))
+        observation_v2 = any(row.get("version", 1) >= 2 for row in events)
+        if not los:
+            standalone = standalone_observations(events)
+            for label in ("los_publication_count", "los_valid_count"):
+                metrics[label].update(
+                    availability="not_applicable" if observation_v2 and standalone else "unavailable",
+                    reason="standalone_protocol" if observation_v2 and standalone else "historical_field_absent",
+                    value=None)
         for topic, rows in (("bbox", pubs), ("los", los)):
             source_age, supply_age, reference_age, evidence = [], [], [], []
             for row in rows:

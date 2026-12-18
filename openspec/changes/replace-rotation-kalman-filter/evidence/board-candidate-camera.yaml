@@ -1,0 +1,192 @@
+# With osd.enabled=true, service startup begins live camera/HDMI preview.
+# ON still starts tracking and enabled recording/bag sessions; OFF keeps preview running.
+# SC233HGS 生产模板：以 HZ-RK3576_WuKong Board 当前 camera.yaml 为参数基线。
+# /opt/drone_tracker/... 是目标生产板运行路径，不是本机或打包容器路径。
+# Derived camera geometry uses the configured lens and pixel pitch; it is not measured calibration.
+# 部署前须用 v4l2-ctl --list-devices 和 media-ctl -p 复核 /dev 设备及采集格式。
+drone_tracker_node:
+  ros__parameters:
+    execution.mode: Online  # Set Offline with recorded inputs and diagnostics.mode: basic.
+    diagnostics:
+      mode: "basic"
+      socket: /run/drone_tracker/diagnostics.sock
+    # ROS bag policy is independent of original-camera video recording.* settings.
+    bag:
+      bench_profile: false
+      observations:
+        max_hz: 0.0
+      image:
+        bytes_per_second: 16777216
+        burst_bytes: 16777216
+      max_file_bytes: 268435456
+      max_total_bytes: 5368709120
+      min_free_bytes: 5368709120
+      topics:
+        body_imu:
+          name: /mavros/imu/data
+          max_hz: 100.0
+        gimbal:
+          name: /fpv/gimbal
+          max_hz: 100.0
+        odom:
+          name: /fpv/odom
+          max_hz: 50.0
+        rc_in:
+          name: /mavros/rc/in
+          max_hz: 25.0
+        flight_state:
+          name: /mavros/state
+          max_hz: 0.0
+        extended_state:
+          name: /mavros/extended_state
+          max_hz: 0.0
+        battery:
+          name: /mavros/battery
+          max_hz: 0.0
+        pressure:
+          name: /fpv/static_pressure
+          max_hz: 25.0
+        temperature:
+          name: /fpv/temperature_baro
+          max_hz: 25.0
+        low_level_feedback:
+          name: /fpv/low_level_feedback
+          max_hz: 0.0
+        gimbal_mode:
+          name: /fpv/gimbal_mode
+          max_hz: 0.0
+        trigger:
+          name: /fpv/tracker_trigger
+          max_hz: 0.0
+        altitude:
+          name: /fpv/altitude
+          max_hz: 25.0
+        gps_raw:
+          name: /mavros/gpsstatus/gpsraw
+          max_hz: 0.0
+        gps_fix:
+          name: /mavros/global_position/global
+          max_hz: 0.0
+        failsafe:
+          name: /fpv/failsafe
+          max_hz: 0.0
+        motor_rpm:
+          name: /fpv/motor_rpm
+          max_hz: 25.0
+        control:
+          name: /fpv/control_command
+          max_hz: 0.0
+        control_raw:
+          name: /fpv/control_command_raw
+          max_hz: 0.0
+        arm:
+          name: /fpv/arm
+          max_hz: 0.0
+        offboard:
+          name: /fpv/offboard
+          max_hz: 0.0
+        tracker_state:
+          name: /fpv/tracker_state
+          max_hz: 0.0
+        radar_state:
+          name: /fpv/radar_state
+          max_hz: 0.0
+        mission_state:
+          name: /fpv/mission_state
+          max_hz: 0.0
+        mission_start:
+          name: /fpv/mission_start
+          max_hz: 0.0
+        target_bbox:
+          name: /fpv/target_bbox
+        tracker_image:
+          name: /fpv/tracker_image
+          max_hz: 2.0
+        status_text:
+          name: /mavros/statustext/send
+          max_hz: 0.0
+        radar_target:
+          name: /fpv/radar/target
+          max_hz: 0.0
+        radar_interceptor:
+          name: /fpv/radar/interceptor
+          max_hz: 0.0
+        bench_status:
+          name: /bench_pid_tuner/status
+          max_hz: 0.0
+    need_save: true
+    save_path: /var/lib/drone_tracker/recordings
+    visualized_result: false
+    osd:
+      render_path: cached-overlay
+      timing_enabled: true
+      enabled: true
+      drm_device: /dev/dri/card0
+      connector: HDMI-A-1
+      width: 720
+      height: 480
+      refresh_hz: 60.0
+      frame_stale_ms: 1000
+      telemetry_timeout_ms: 2000
+      craft_name: FPV
+      battery_cells: 0
+    use_history_timestamp: false
+    use_sim_time: false
+    # Optional measured focal overrides; uncomment the mapping and the desired axes.
+    # camera:
+    #   fx: 1333.3333333333333  # Optional measured value in delivered-image pixels.
+    #   fy: 1333.3333333333333  # Each axis can be overridden independently.
+    # The center is always half the delivered frame dimensions; do not supply cx/cy.
+    tracker:
+      yolo_engine: /opt/drone_tracker/models/balloon_best_20261207.rknn
+      nano_backbone: ''
+      nano_template_backbone: /opt/drone_tracker/models/fp16/template_backbone.rknn
+      nano_search_backbone: /opt/drone_tracker/models/fp16/search_backbone.rknn
+      nano_head: /opt/drone_tracker/models/fp16/head.rknn
+      yolo_target_class_id: 0
+      yolo_conf_threshold: 0.5
+      yolo_nms_threshold: 0.45
+      yolo_interval: 4
+      yolo_recall_relax_ratio: 1.0
+      iou_reset_threshold: 0.4
+      iou_calibrate_threshold: 0.8
+      max_position_jump: 150.0
+      max_size_jump_ratio: 2.0
+      max_box_area_ratio: 0.8
+      tracking_roi_scale_factor: 2.0
+      lost_max_count: 5
+      frame_buffer_size: 30
+      jump_tolerance: 3
+      enable_dcf: false
+      dcf_fixed_template: true
+      dcf_learning_rate: 0.01
+      dcf_lambda: 0.0001
+      dcf_psr_thresh: 5.0
+      dcf_max_div_factor: 0.5
+      kf_r_pos: 4.0
+      kf_q_a: 50000.0
+    mv_camera:
+      sensor_model: sc233hgs
+      capture_mode: continuous
+      trigger_rate_hz: 0.0
+      media_device: /dev/media2
+      sensor_entity: m00_b_sc233hgs 0-0030
+      buffer_count: 4
+      width_px: 1920
+      height_px: 1200
+      fps: 60
+      output_width_px: 0
+      output_height_px: 0
+      flip: false
+      mirror: false
+      pixel_size_um: 3.0
+      focal_length_mm: 4.0
+    video_source: /dev/video22
+    recording:
+      enabled: true
+      directory: /var/lib/drone_tracker/recordings
+      bitrate_bps: 90000000
+      segment_seconds: 60
+      sync_interval_ms: 1000
+      max_total_bytes: 21474836480
+      min_free_bytes: 5368709120

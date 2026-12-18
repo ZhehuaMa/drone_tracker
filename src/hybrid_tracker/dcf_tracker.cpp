@@ -292,8 +292,7 @@ cv::Point2f CenterKalmanFilter::update(const cv::Point2f& meas_center, int64_t t
 NanoDcfTracker::NanoDcfTracker(const Params& params, std::unique_ptr<NanoTracker> nano)
     : params_(params),
       nano_(std::move(nano)),
-      dcf_(std::make_unique<GrayscaleDCF>(params.dcf)),
-      center_kf_(params.center_kf)
+      dcf_(std::make_unique<GrayscaleDCF>(params.dcf))
 {
 }
 
@@ -336,7 +335,6 @@ bool NanoDcfTracker::init(const FrameRef& frame, const cv::Rect2f& bbox)
         }
         dcf_->init(gray, center, size);
     }
-    center_kf_.initialize(center, ts_us);
     prev_center_ = center;
     has_prev_center_ = true;
     return true;
@@ -363,25 +361,9 @@ bool NanoDcfTracker::update(const FrameRef& frame, cv::Rect2f& bbox)
     cv::Point2f chosen;
     if (!params_.enable_dcf)
     {
-        // DCF 关闭：由轻量 CV 卡尔曼滤波承担"稳心"角色，抑制 NanoTrack 中心的
-        // 逐帧抖动；测量远离滤波器预测（目标真实大幅移动）时信任 NanoTrack
-        // 并重锚定——与 DCF 路径共用同一发散门限
-        const int64_t ts_us = static_cast<int64_t>(frame->timestampUs());
-        if (!center_kf_.initialized())
-            center_kf_.initialize(nano_center, ts_us);
-
-        const cv::Point2f pred = center_kf_.predictOnly(ts_us);
-        const double div = std::hypot(pred.x - nano_center.x, pred.y - nano_center.y);
-        const double max_div = params_.max_div_factor * ((w + h) / 2.0);
-        if (div > max_div)
-        {
-            chosen = nano_center;
-            center_kf_.initialize(nano_center, ts_us);
-        }
-        else
-        {
-            chosen = center_kf_.update(nano_center, ts_us);
-        }
+        // HybridTracker owns the live center filter so a rejected candidate
+        // cannot alter the next prediction.
+        chosen = nano_center;
     }
     else
     {
@@ -443,7 +425,6 @@ void NanoDcfTracker::reset()
 {
     nano_->reset();
     dcf_->reset();
-    center_kf_.reset();
     has_prev_center_ = false;
     prev_center_ = cv::Point2f();
     last_score_ = 0.0f;

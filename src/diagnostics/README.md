@@ -69,25 +69,28 @@ accepts at most two shared regions and batches at most 512 KiB of output.
 ## Frame, observation and time fields
 
 `frame_time_us` is source time in microseconds. `prediction_us` records the supplied
-`ctx.now_us` reference. `mono_ns` is monotonic nanoseconds for local order and elapsed
+`ctx.now_us` reference on tracker updates. Standalone frame observation and publication
+events use the capture time. Read `values[1]` for the exact message stamp in nanoseconds. `mono_ns` is monotonic nanoseconds for local order and elapsed
 time; `duration_ns` records execution cost. A normal PublishEnd proves only return from
 a ROS publish call, not subscriber receipt or bag persistence.
 
 Generic `box` fields use top-left `x,y,width,height`, with explicit validity flags.
-Format-2 ObservationBbox/ObservationLos payloads instead preserve exact double values
-in `values[2..5]`. They use observation sequence `values[0]` and nanosecond header time
-`values[1]`. Bbox values are center-x, center-y, width, height; LOS values are pitch,
-yaw, pitch rate, yaw rate. `counts[0]` selects capture=0, qualified-pose=1 or prediction
-fallback=2. Integer Output boxes cannot substitute for these publication payloads.
+Format-2 ObservationBbox payloads preserve exact double values in `values[2..5]`.
+They use observation sequence `values[0]` and nanosecond header time `values[1]`.
+Bbox values are center-x, center-y, width, height. `counts[0]` is 0 for capture
+time. Integer Output boxes cannot substitute for these publication payloads.
 See the [regression diagnostic contract](../../docs/testing/tracking-regression/diagnostic_contract.md)
-for format-1 compatibility and independent bbox/LOS call pairing.
+for format-1 compatibility. `RunStart.values[6]=3` identifies the current
+standalone-box protocol. Historical format-2 runs retain value 2 and their paired
+bbox/LOS protocol, including when missing LOS evidence makes a record incomplete.
 
 For example, capture can advance from 200 to 224 while a tracker call takes 388 ms.
 The next selection records skips for queued old frames and FrameSelect for 224.
 Only checked frames actually submitted to the algorithm enter its history. Continuous
 preview can additionally replace a pending tracking task; that replacement is a separate
 skip. Warmup, termination, driver gaps and queue-full rejection have distinct reasons.
-Repeated/backward frame time records RepeatedTime and PublishSkipped when not consumed.
+Repeated/backward frame time records RepeatedTime and ObservationSuppressed. The
+frame remains consumed for state and debug-image purposes; only its box is suppressed.
 
 ## Decision fields
 

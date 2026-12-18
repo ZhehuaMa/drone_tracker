@@ -6,55 +6,47 @@ void require(bool condition, const char *message) {
     if (!condition) { throw std::runtime_error(message); }
 }
 void test() {
-    TargetObservationBuilder builder{600, 600, {768, 480}, 0};
-    const cv::Matx33d identity{cv::Matx33d::eye()};
+    TargetObservationBuilder builder{};
     cv::Rect2d box{758.25, 465.125, 20.5, 30.25};
     vision_msgs::msg::Detection2D bbox{};
-    geometry_msgs::msg::TwistStamped los{};
-    require(builder.build(&box, 1000000001, &identity, true, bbox, los), "first observation suppressed");
+
+    require(builder.build(&box, 1000000001, true, bbox), "first observation suppressed");
     require(bbox.id == "reanchored", "initialization marker missing");
-    require(bbox.header.stamp == los.header.stamp && bbox.header.stamp.nanosec == 1, "paired ns lost");
+    require(bbox.header.stamp.nanosec == 1, "nanosecond timestamp lost");
+    require(bbox.header.frame_id == "camera_frame", "valid frame id missing");
     require(bbox.bbox.center.position.x == 768.5 && bbox.bbox.center.position.y == 480.25
-        && bbox.bbox.size_x == 20.5, "fractional box lost");
-    require(bbox.header.frame_id == "camera_frame" && los.header.frame_id == "camera_flu", "frame ids");
-    require(los.twist.linear.x == 0 && los.twist.angular.x == 0 && los.twist.angular.y == 0, "LOS fields");
+        && bbox.bbox.size_x == 20.5 && bbox.bbox.size_y == 30.25, "fractional box lost");
+
     box.x += 10;
-    require(builder.build(&box, 1100000000, &identity, false, bbox, los)
-        && los.twist.angular.z != 0, "moving target has no rate");
-    require(bbox.id.empty(), "marker persisted to ordinary box");
-    require(!builder.build(&box, 1100000000, &identity, true, bbox, los), "duplicate reanchor published");
-    require(builder.build(nullptr, 1150000000, &identity, false, bbox, los)
-        && bbox.header.frame_id.empty() && bbox.id.empty() && los.header.frame_id.empty(),
-        "invalid observation consumed reanchor marker");
+    require(builder.build(&box, 1100000000, false, bbox) && bbox.id.empty(),
+        "marker persisted to ordinary box");
+    require(!builder.build(&box, 1100000000, true, bbox), "duplicate reanchor published");
+    require(builder.build(nullptr, 1150000000, false, bbox)
+        && bbox.header.frame_id.empty() && bbox.id.empty(), "invalid observation valid");
+
     box.x += 10;
-    require(builder.build(&box, 1200000000, &identity, false, bbox, los)
-        && bbox.id == "reanchored" && los.twist.angular.z == 0,
-        "duplicate reanchor failed to mark or reset rate");
-    require(builder.build(&box, 1300000000, nullptr, false, bbox, los)
-        && !bbox.header.frame_id.empty() && bbox.id.empty() && los.header.frame_id.empty(),
-        "missing rotation invalidated LOS");
-    const cv::Matx33d bad{cv::Matx33d::zeros()};
-    require(builder.build(&box, 1400000000, &bad, false, bbox, los)
-        && !bbox.header.frame_id.empty() && bbox.id.empty() && los.header.frame_id.empty(),
-        "invalid rotation accepted");
-    require(builder.build(nullptr, 1500000000, &identity, false, bbox, los)
-        && bbox.header.frame_id.empty() && bbox.id.empty() && los.header.frame_id.empty(),
-        "lost target valid");
-    require(builder.build(&box, 1600000000, &identity, false, bbox, los)
-        && bbox.id.empty() && los.twist.angular.z == 0, "recovery retained stale rate");
+    require(builder.build(&box, 1200000000, false, bbox) && bbox.id == "reanchored",
+        "pending re-anchor marker was lost");
+    require(builder.build(&box, 1300000000, false, bbox) && bbox.id.empty(),
+        "marker was not consumed by the next valid box");
+
     box.width = 0;
-    require(builder.build(&box, 1700000000, &identity, false, bbox, los)
-        && bbox.header.frame_id.empty() && bbox.id.empty() && los.header.frame_id.empty(),
-        "empty clipped box valid");
-    builder.reset();
+    require(builder.build(&box, 1400000000, false, bbox)
+        && bbox.header.frame_id.empty() && bbox.id.empty(), "empty clipped box valid");
+
+    require(!builder.build(&box, 1400000000, true, bbox), "duplicate clipped re-anchor published");
     box.width = 20.5;
-    require(builder.build(&box, 1800000000, &identity, true, bbox, los)
-        && bbox.id == "reanchored", "new round reanchor not marked");
-    require(!builder.build(&box, 1800000000, &identity, true, bbox, los),
-        "new round duplicate reanchor published");
+    require(builder.build(&box, 1400001001, false, bbox) && bbox.id == "reanchored",
+        "clipped re-anchor did not survive suppression");
+    require(builder.offStamp(1400001002) == 1400002001 && builder.offStamp(1400002999) == 1400002999,
+        "OFF timestamp lost nanoseconds or failed to advance by a microsecond");
     builder.reset();
-    require(builder.build(&box, 500000000, &identity, false, bbox, los)
-        && bbox.id.empty(), "round reset retained marker or timestamp guard");
+    require(builder.build(&box, 1500000000, true, bbox) && bbox.id == "reanchored",
+        "new round re-anchor not marked");
+    require(!builder.build(&box, 1500000000, true, bbox), "new round duplicate re-anchor published");
+    builder.reset();
+    require(builder.build(&box, 500000000, false, bbox) && bbox.id.empty(),
+        "round reset retained marker or timestamp guard");
 }
 } // namespace
 int main() {

@@ -10,7 +10,7 @@ These metrics describe program behavior for each independently configured video 
 
 Event joins use `(run_id,round_id,update_id)` for update and publication calls, and `(run_id,round_id,request_id)` for detector calls. Source frames are mapped by exact `frame_time_us = e0_us + relative_us` equality. There is no nearest-time matching. Samples retain producer sequence numbers and causal identities, so the values can be traced to raw events. Chinese inspector names and numeric event/reason IDs are accepted. Unknown names or malformed required times cause a field-specific error.
 
-Current diagnostic format 2 takes the published floating box from `ObservationBbox`, joined by run, round and observation sequence. The corresponding bbox and LOS call records describe independent publication outcomes. `Output.box/other_box` retain integer display/prediction evidence and must not replace the floating payload. Historical format 1 joins `PublishEnd` to `Output.other_box`, using `OtherBoxValid` (flag 32) and `Output.values[1]` for box and tracking validity. `Complete` (128) and reason `None` distinguish a normal return. Failed publication calls remain in raw evidence and invalidate formal results.
+Current diagnostic format 2 takes the published floating box from `ObservationBbox`, joined by run, round and observation sequence. `RunStart.values[6]=3` identifies this standalone protocol. Historical value-2 format-2 runs retain paired bbox and LOS records with independent publication outcomes. `Output.box/other_box` retain integer display/prediction evidence and must not replace the floating payload. Historical format 1 joins `PublishEnd` to `Output.other_box`, using `OtherBoxValid` (flag 32) and `Output.values[1]` for box and tracking validity. `Complete` (128) and reason `None` distinguish a normal return. Failed publication calls remain in raw evidence and invalidate formal results.
 
 The calculator requires `DetectStage.Observed` (2048) to identify an actual inference invocation. A stage that fails during input preparation before inference does not count. Successful or inference-failed stages without this marker make the evidence incomplete. A reference build therefore needs the same additive diagnostic marker as its candidate; older ambiguous logs cannot supply a formal inference count.
 
@@ -61,9 +61,9 @@ Duration statistics include sample count, arithmetic mean, minimum, maximum, P50
 | `recovery_latency_ms` | ms; clears within the window that eventually recover | Clear to next valid normal publication, retaining full latency. Unrecovered attempts have `value_ms:null`, `wait_lower_bound_ms` and truncation flags in `censored`; they do not enter completed quantiles. Earlier clears intersecting this window appear in `inherited` separately |
 | `recovered_count`, `unrecovered_count` | Count; clears in the window | Distinguish completed and censored recovery attempts |
 | `frame_age_at_publish_ms` | ms; normal returns | Actual publication minus exact source-frame planned time. Unknown source identity creates a null sample and an incomplete descriptor |
-| `prediction_lag_at_publish_ms` | ms; normal returns | Publication minus `m0_ns + (prediction_us-e0_us)*1000`; absent prediction flag gives unknown, independently of frame age |
+| `prediction_lag_at_publish_ms` | ms; normal returns | Publication minus `m0_ns + stamp_ns - e0_us*1000` for standalone boxes. Historical runs use `prediction_us*1000` in place of `stamp_ns` and require the prediction flag |
 
-For a frame planned at 15.721 ms, prediction at 100 ms, and publication at 403.721 ms, frame age is 388 ms and prediction lag is 303.721 ms. The two values describe different delays.
+For a standalone frame planned at 15.721 ms and published at 403.721 ms, frame age and prediction lag are both 388 ms. The header must match the capture time. A historical pair with a pose reference at 100 ms instead has a prediction lag of 303.721 ms.
 
 ## Pipeline and input metrics
 
@@ -167,7 +167,7 @@ metric version 2 and do not change that total:
 - `source_capture_to_consumption_ms`: result-read time minus original capture time
   mapped through the frozen input clock, attributed to consumption.
 
-All five new counts require `RunStart.values[6] = 2`. Without it their values are
+All five new counts require `RunStart.values[6] >= 2`. Without it their values are
 null with `availability=unavailable` and reason `historical_field_absent`. This prevents
 invented zeros for historical logs. Unknown capture/clock relationships retain unknown
 samples. Every new duration retains the raw timestamps and exact identities alongside
@@ -196,16 +196,18 @@ values and nanosecond reference times. Legacy logs report this field and LOS
 extensions as `unavailable`, which means the source never recorded the field;
 it is not a zero measurement.
 
-`los_publication_count`, `los_valid_count` and `observation_suppressed_count` are
-independent of bbox publication counts. OFF attempts use `off_notification_count`
-and are excluded from frame validity, throughput and publication-interval
-metrics. A bbox can be valid while LOS is invalid. Two independent topic calls
-must not double bbox FPS. Capture time, selected reference time and each actual
-call's monotonic time remain separate; frame age and reference lag use the actual
-publication boundary. No call-return metric establishes subscriber receipt.
+`observation_suppressed_count` is independent of bbox publication counts. OFF
+attempts use `off_notification_count` and are excluded from frame validity,
+throughput and publication-interval metrics. Capture time and each actual call's
+monotonic time remain separate; frame age uses the actual publication boundary.
+No call-return metric establishes subscriber receipt.
 
-Comparison identity includes observation protocol version, prediction mode,
-rate tau, image QoS and bag topic policy. Missing or changed conditions make
+Standalone runs report LOS-only metrics as `not_applicable`. Historical paired
+runs retain `los_publication_count` and `los_valid_count`. Missing paired LOS
+evidence makes the record incomplete; it does not make those metrics inapplicable.
+
+Comparison identity includes observation protocol version,
+image QoS and bag topic policy. Missing or changed conditions make
 old/new cohorts incomparable. Old baseline files remain untouched; explanatory
 side-by-side displays do not establish a same-condition performance improvement.
 

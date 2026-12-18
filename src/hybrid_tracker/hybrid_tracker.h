@@ -35,16 +35,9 @@ struct TrackerSettings
     bool enable_dcf = true;                  // DCF 融合开关（A/B 对比用）
     GrayscaleDCF::Params dcf;                // DCF 参数
     float dcf_max_div_factor = 0.5f;
-    // KF 内参与噪声（节点从 mv_camera.* 推导焦距/主点后填充）
-    double kf_fx = 0.0;
-    double kf_fy = 0.0;
-    double kf_cx0 = 0.0;
-    double kf_cy0 = 0.0;
+    // Center-filter noise settings. Box size is retained separately.
     double kf_r_pos = 4.0;
-    double kf_r_size = 4.0;
     double kf_q_a = 5e4;
-    double kf_q_size = 1e3;
-    int kf_history_len = 60;
 };
 
 struct BBoxRect
@@ -64,24 +57,22 @@ enum class TrackerState : int8_t
     TargetLost
 };
 
-/** @brief 单帧输入上下文 */
+/** @brief One frame input context; now_us records processing time for diagnostics. */
 struct FrameContext
 {
     FrameRef frame;
-    int64_t now_us = 0;         // 处理/外推时刻（发布用）
-    cv::Matx33d R_cam_at_frame = cv::Matx33d::eye(); // 帧时刻相机旋转（无云台数据时为单位阵）
-    cv::Matx33d R_cam_now = cv::Matx33d::eye();      // 当前相机旋转
+    int64_t now_us = 0;
 };
 
 /** @brief 单帧处理结果 */
 struct TrackerOutput
 {
-    bool consumed = false;      // false: 重复帧/时间倒退/持续跳变提前返回（跳过本帧发布）
+    bool consumed = false;      // false: invalid input or persistent jump; repeated time suppresses only the box
     bool tracking = false;
     BBoxRect display_box{};     // 整数显示框（跟踪器结果，用于可视化）
-    BBoxRect realtime_box{};    // KF predict_only(now) 实时预测框（发布这个）
-    cv::Rect2d observation_box{}; // Floating prediction clipped to actual input pixels.
-    bool reset_los{false};       // Successful reanchor also clears LOS velocity.
+    BBoxRect prediction_box{};  // Capture-time prediction used for search and comparison.
+    cv::Rect2d observation_box{}; // Floating capture-time prediction clipped to input pixels.
+    bool reanchored{false};      // Successful YOLO initialization or recovery.
     TrackerState state = TrackerState::Detecting;
     std::string info;           // 状态文本（可视化/StatusText）
     uint32_t color = 0;         // 显示颜色 RGB 打包
@@ -90,7 +81,7 @@ struct TrackerOutput
 /**
  * @class HybridTracker
  * @brief airsim_tracker_node.process_frame_callback 的 C++ 移植：
- * YOLO(TRT 异步) + NanoTrack/DCF 融合 + 旋转补偿回溯卡尔曼滤波，
+ * YOLO(TRT 异步) + NanoTrack/DCF 融合 + 中心运动滤波，
  * 带补帧缓存、双参考跳变抑制与 YOLO 再检测仲裁。
  */
 class HybridTracker

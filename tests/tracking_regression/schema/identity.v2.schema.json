@@ -67,8 +67,6 @@
           "type": "object",
           "required": [
             "protocol_version",
-            "publish_prediction",
-            "rate_filter_tau",
             "image_qos",
             "bag_topics"
           ]

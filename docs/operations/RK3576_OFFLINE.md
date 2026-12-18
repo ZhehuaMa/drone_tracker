@@ -4,8 +4,8 @@
 
 Offline runs the production detection and tracking pipeline on a complete video
 cache and selected recorded ROS inputs. It uses the normal ROS parameter file.
-Models, camera geometry, tracking thresholds, `publish_prediction`,
-`los.rate_filter_tau`, and `visualized_result` keep their usual meanings.
+Models, camera geometry, tracking thresholds, and `visualized_result` keep their
+usual meanings.
 
 ## Configuration and execution
 
@@ -118,8 +118,8 @@ describes their clocks, writers, and release conditions. All file hashes are
 sealed into completion after writers close. Original inputs and existing runs
 remain unchanged.
 
-All produced bbox, LOS (camera-to-target direction), tracking-state, status-text,
-and enabled tracking-image messages are retained without intentional sampling.
+All produced target-box, tracking-state, status-text, and enabled
+tracking-image messages are retained without intentional sampling.
 This policy is independent of Online `need_save`, `bag.*` rates, and image limits.
 `offline.output_queue_bytes` bounds retained payloads, including in-flight writes.
 Publication callers never wait for disk progress. Queue loss, disk/open/close
@@ -127,7 +127,7 @@ failure, diagnostic loss, or readback mismatch makes the run incomplete.
 
 A successful publication call, captured attempted payload, actual subscriber
 delivery, and successful storage are four distinct facts. The publication index
-retains independent bbox/LOS starts, completions, success/failure, identities, and
+retains independent publication starts, completions, success/failure, identities, and
 bag-item links. Capturing a payload does not prove subscriber receipt. Recording
 adds workload overhead and is part of this Offline execution.
 

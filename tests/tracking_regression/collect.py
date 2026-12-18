@@ -152,6 +152,7 @@ def qualify(events, inputs, clock, source, config, preparation=None, manifest=No
     identities = set()
     producer_sequences = defaultdict(list)
     runs = set()
+    legacy_pair = not metrics.standalone_observations(events)
     for event in events:
         key=(event['run_id'],event['producer_id'],event['producer_seq'])
         if event['producer_seq']:
@@ -165,7 +166,9 @@ def qualify(events, inputs, clock, source, config, preparation=None, manifest=No
             reasons.append(f'{event["type"]}: {key}')
         if event['type']=='Health' and (event['values'][3] or event['values'][6] or event['values'][4]>500000000):
             reasons.append(f'health drops/error {key}')
-        if event['type'] in ('PublishEnd','LosPublishEnd','ControlBboxEnd','ControlLosEnd') and (event['reason_id']!=0 or not event['flags']&128):
+        if (event['type'] in ('PublishEnd','ControlBboxEnd')
+            or legacy_pair and event['type'] in ('LosPublishEnd','ControlLosEnd')) \
+                and (event['reason_id']!=0 or not event['flags']&128):
             reasons.append(f'publication failed {key}')
         if event['type']=='DetectStage' and event['reason_id']!=22 and not event['flags']&2048:
             reasons.append(f'inference observation capability missing {key}')
@@ -183,22 +186,25 @@ def qualify(events, inputs, clock, source, config, preparation=None, manifest=No
         if sum(e['type']==start for e in events)!=1 or sum(e['type']==end for e in events)!=1:
             reasons.append(f'{start}/{end}: exactly one normal lifecycle required')
     reasons.extend(f'observation integrity: {issue}' for issue in metrics.observation_issues(events))
-    for start, end in [('LosPublishStart','LosPublishEnd'), ('ControlBboxStart','ControlBboxEnd'),
-                       ('ControlLosStart','ControlLosEnd')]:
+    call_pairs = [('ControlBboxStart','ControlBboxEnd')]
+    if legacy_pair:
+        call_pairs.extend([('LosPublishStart','LosPublishEnd'), ('ControlLosStart','ControlLosEnd')])
+    for start, end in call_pairs:
         selected = [dict(e, observation_id=e['values'][0]) for e in events if e['type'] in (start, end)]
         reasons.extend(pairs(selected, start, end, 'observation_id'))
     payloads = defaultdict(dict)
     for event in events:
-        if event['type'] in ('ObservationBbox', 'ObservationLos'):
+        if event['type'] in (('ObservationBbox', 'ObservationLos') if legacy_pair else ('ObservationBbox',)):
             key = (event['run_id'], event['round_id'], event['values'][0])
             if event['type'] in payloads[key]:
                 reasons.append(f'duplicate observation payload {key}')
             payloads[key][event['type']] = event
-    for key, pair in payloads.items():
-        if set(pair) != {'ObservationBbox', 'ObservationLos'}:
-            reasons.append(f'incomplete observation payload {key}')
-        elif pair['ObservationBbox']['stamp_ns'] != pair['ObservationLos']['stamp_ns']:
-            reasons.append(f'observation timestamp mismatch {key}')
+    if legacy_pair:
+        for key, pair in payloads.items():
+            if set(pair) != {'ObservationBbox', 'ObservationLos'}:
+                reasons.append(f'incomplete observation payload {key}')
+            elif pair['ObservationBbox']['stamp_ns'] != pair['ObservationLos']['stamp_ns']:
+                reasons.append(f'observation timestamp mismatch {key}')
     accepted={(e['run_id'],e['request_id']) for e in events if e['type']=='RequestDecision' and e['flags']&128}
     terminal={(e['run_id'],e['request_id']) for e in events if e['type'] in ('DetectEnd','RequestCancel')}
     for identity in accepted-terminal:

@@ -181,7 +181,6 @@ DetectionThreadLauncher launcher(const std::shared_ptr<Trace> &trace, bool fail 
 TrackerSettings settings() {
     TrackerSettings result{};
     result.enable_dcf = false;
-    result.kf_fx = result.kf_fy = 100;
     return result;
 }
 void checkReleased(const Trace &trace) {

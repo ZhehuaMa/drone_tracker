@@ -164,8 +164,7 @@ DroneTrackerNode::DroneTrackerNode(cpu_affinity::Transition transition, const rc
                 result.reason = "mv_camera.sensor_model cannot change at runtime; restart the node to apply it";
                 break;
             }
-            if (name == "publish_prediction" || name == "los.rate_filter_tau"
-                || name == "use_sim_time" || name == "use_history_timestamp" || name == "video_source"
+            if (name == "use_sim_time" || name == "use_history_timestamp" || name == "video_source"
                 || name == "need_save" || name == "save_path" || name == "visualized_result"
                 || name.rfind("tracker.", 0) == 0 || name.rfind("camera.", 0) == 0
                 || name.rfind("mv_camera.", 0) == 0) {
@@ -369,7 +368,9 @@ void DroneTrackerNode::stopWithTrigger(const std_msgs::msg::Header *trigger, std
     running = false;
     wait_cv_.notify_all();
 #ifdef DRONE_TRACKER_RK3576
+    const bool offer_off{observation_active_ && !off_notified_};
     notifyObservationOff();
+    if (offer_off && recording_manager_ && recording_hook_) { recording_hook_("off_observation_offered"); }
 #endif
     sealRecording("user_off");
     // A worker can be waiting at the publication boundary when OFF arrives.
@@ -953,6 +954,13 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
 
     const auto &overrides{get_node_parameters_interface()->get_parameter_overrides()};
     CameraIntrinsicsInput intrinsics_input{};
+#ifdef DRONE_TRACKER_RK3576
+    if (overrides.count("publish_prediction")
+        && overrides.at("publish_prediction").get<rclcpp::ParameterType::PARAMETER_BOOL>()) {
+        throw std::invalid_argument(
+            "publish_prediction=true is retired; remove this override because boxes now use capture time");
+    }
+#endif
     if (overrides.count("camera.fx")) { intrinsics_input.fx = get_parameter("camera.fx").as_double(); }
     if (overrides.count("camera.fy")) { intrinsics_input.fy = get_parameter("camera.fy").as_double(); }
     intrinsics_input.focal_length_mm = focal_length_mm;
@@ -1097,9 +1105,7 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
     } else {
         resolve_intrinsics(output_width_px, output_height_px);
     }
-    publish_prediction_ = get_parameter("publish_prediction").as_bool();
-    observation_builder_ = std::make_unique<TargetObservationBuilder>(cam_intrinsics_.fx, cam_intrinsics_.fy,
-        cv::Point2d{cam_intrinsics_.px, cam_intrinsics_.py}, get_parameter("los.rate_filter_tau").as_double());
+    observation_builder_ = std::make_unique<TargetObservationBuilder>();
 #else
     resolve_intrinsics(output_width_px, output_height_px);
 #endif
@@ -1141,15 +1147,7 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
     this->get_parameter("tracker.dcf_psr_thresh", tracker_settings.dcf.psr_thresh);
     this->get_parameter("tracker.dcf_max_div_factor", tracker_settings.dcf_max_div_factor);
     this->get_parameter("tracker.kf_r_pos", tracker_settings.kf_r_pos);
-    this->get_parameter("tracker.kf_r_size", tracker_settings.kf_r_size);
     this->get_parameter("tracker.kf_q_a", tracker_settings.kf_q_a);
-    this->get_parameter("tracker.kf_q_size", tracker_settings.kf_q_size);
-
-    // KF 内参来自相机参数（Python 端 camera.fov_deg 家族的等价物）
-    tracker_settings.kf_fx = cam_intrinsics_.fx;
-    tracker_settings.kf_fy = cam_intrinsics_.fy;
-    tracker_settings.kf_cx0 = cam_intrinsics_.px;
-    tracker_settings.kf_cy0 = cam_intrinsics_.py;
 
     auto resolve{[&share_dir](const std::string &value) {
         if (value.empty()) { return value; }
@@ -1187,15 +1185,26 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
 }
 
 void DroneTrackerNode::setupRos() {
+#ifdef DRONE_TRACKER_RK3576
+    if (get_parameter("execution.mode").as_string() == "Offline") {
+        // Offline readiness acknowledges the raw recorded stream only. No
+        // orientation history or predictor input is retained on RK3576.
+        gimbal_sub_ = this->create_subscription<sensor_msgs::msg::Imu>(
+            TOPIC_GIMBAL, rclcpp::QoS(rclcpp::KeepLast(10)).best_effort(),
+            [this](const sensor_msgs::msg::Imu::SharedPtr msg) {
+                if (observer_ && observer_->input) {
+                    const auto stamp_ns{rclcpp::Time(msg->header.stamp).nanoseconds()};
+                    observer_->input(TOPIC_GIMBAL, stamp_ns / 1000 * 1000);
+                }
+            });
+    }
+#else
     gimbal_sub_ = this->create_subscription<sensor_msgs::msg::Imu>(
         TOPIC_GIMBAL,
-#ifdef DRONE_TRACKER_RK3576
-        rclcpp::QoS(rclcpp::KeepLast(10)).best_effort(),
-#else
         rclcpp::QoS(rclcpp::KeepLast(1)).best_effort(),
-#endif
         std::bind(&DroneTrackerNode::imu_callback, this, std::placeholders::_1)
     );
+#endif
 
 #ifndef DRONE_TRACKER_RK3576
     odom_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
@@ -1207,7 +1216,6 @@ void DroneTrackerNode::setupRos() {
     detection_pub_ = this->create_publisher<vision_msgs::msg::Detection2D>(
         TOPIC_TARGET_BBOX, 10);
 #ifdef DRONE_TRACKER_RK3576
-    los_pub_ = create_publisher<geometry_msgs::msg::TwistStamped>("/fpv/target_los", rclcpp::QoS{10}.reliable());
     image_pub_ = create_publisher<sensor_msgs::msg::Image>(TOPIC_TRACKER_IMAGE, rclcpp::QoS{1}.best_effort());
 #else
     image_pub_ = create_publisher<sensor_msgs::msg::Image>(TOPIC_TRACKER_IMAGE, 10);
@@ -1293,7 +1301,20 @@ void DroneTrackerNode::worker() {
     }
     run_state_ = RunState::Stopping;
     running = false;
-    sealRecording(failed ? "round_failure" : mv_camera_->status().state == FrameSourceState::Eof ? "eof" : "round_end");
+    const std::string end_reason{failed ? "round_failure"
+        : mv_camera_->status().state == FrameSourceState::Eof ? "eof" : "round_end"};
+#ifdef DRONE_TRACKER_RK3576
+    if (recording_manager_ && recording_hook_) { recording_hook_("before_natural_round_seal"); }
+    {
+        // A natural round end and OFF must not race the final observation with bag sealing.
+        std::lock_guard<std::mutex> control{control_mutex_};
+        if (recording_manager_ && recording_hook_) { recording_hook_("natural_round_seal_locked"); }
+        observation_active_ = false;
+        sealRecording(end_reason);
+    }
+#else
+    sealRecording(end_reason);
+#endif
     const auto stop_begin{std::chrono::steady_clock::now()};
     const bool source_stopped{mv_camera_->stop()};
     if (!source_stopped) { RCLCPP_ERROR(get_logger(), "Input cleanup failed: %s", mv_camera_->status().reason.c_str()); }
@@ -1475,27 +1496,12 @@ void DroneTrackerNode::processFrames() {
             diagnostics::emit(stopped); break;
         }
 
-        // 构造帧上下文：帧时刻与当前时刻的相机旋转（无云台数据时保持单位阵）
+        // Construct a frame context without gimbal orientation; the box path
+        // uses delivered-image pixels and capture time only.
         FrameContext ctx;
         ctx.frame = frame_buffer;
         const int64_t frame_timestamp_us = static_cast<int64_t>(frame_buffer->timestampUs());
         ctx.now_us = this->now().nanoseconds() / 1000;
-#ifdef DRONE_TRACKER_RK3576
-        bool observation_rotation_valid{}, pose_selected{};
-        std::uint64_t pose_generation{};
-#endif
-        {
-            std::lock_guard<std::mutex> lock(gimbal_mtx_);
-            cv::Matx33d R;
-            if (gimbal_history_.nearest(frame_timestamp_us, R)) { ctx.R_cam_at_frame = R; }
-#ifdef DRONE_TRACKER_RK3576
-            observation_rotation_valid = gimbal_history_.reference(frame_timestamp_us, ctx.now_us,
-                publish_prediction_, ctx.now_us, ctx.R_cam_now, pose_selected);
-            pose_generation = gimbal_history_.generation();
-#else
-            if (gimbal_history_.latest(R)) { ctx.R_cam_now = R; }
-#endif
-        }
 
         const auto sample_begin{diagnostics::measurement ? diagnostics::monotonicNs() : 0};
         const auto update_begin{update_timing_observer_ ? std::chrono::steady_clock::now()
@@ -1581,25 +1587,20 @@ void DroneTrackerNode::processFrames() {
             auto observation_event{diagnostics::event(diagnostics::Type::ObservationBbox)};
             observation_event.frame = frame_buffer->diagnosticIdentity();
             observation_event.frame_time_us = frame_timestamp_us;
-            observation_event.prediction_us = ctx.now_us;
-            observation_event.counts[0] = pose_selected ? 1 : (publish_prediction_ ? 2 : 0);
+            observation_event.prediction_us = frame_timestamp_us;
+            observation_event.counts[0] = 0;
             observation_event.flags |= diagnostics::FrameTimeKnown | diagnostics::PredictionKnown;
-            if (observation_generation_ != pose_generation) {
-                observation_builder_->resetRates();
-                observation_generation_ = pose_generation;
-            }
-            publishObservations(out.tracking ? &out.observation_box : nullptr, ctx.now_us * 1000,
-                observation_rotation_valid ? &ctx.R_cam_now : nullptr, out.reset_los, observation_event, false);
+            publishObservations(out.tracking ? &out.observation_box : nullptr, frame_timestamp_us * 1000,
+                out.reanchored, observation_event, false);
 #else
-            // 发布实时预测框（KF predict_only(now) 外推），空 frame_id 表示无效检测。
-            // 时间戳用外推时刻（与外推框同 epoch，避免下游对已外推的测量二次外推）
+            // Publish the capture-time prediction; empty frame_id means invalid.
             auto detection_msg = std::make_shared<vision_msgs::msg::Detection2D>();
-            detection_msg->header.stamp = rclcpp::Time(ctx.now_us * 1000);
+            detection_msg->header.stamp = rclcpp::Time(frame_timestamp_us * 1000);
             detection_msg->header.frame_id = out.tracking ? "camera_frame" : "";
-            detection_msg->bbox.center.position.x = out.realtime_box.cx;
-            detection_msg->bbox.center.position.y = out.realtime_box.cy;
-            detection_msg->bbox.size_x = out.realtime_box.width;
-            detection_msg->bbox.size_y = out.realtime_box.height;
+            detection_msg->bbox.center.position.x = out.prediction_box.cx;
+            detection_msg->bbox.center.position.y = out.prediction_box.cy;
+            detection_msg->bbox.size_x = out.prediction_box.width;
+            detection_msg->bbox.size_y = out.prediction_box.height;
             record(detection_msg, TOPIC_TARGET_BBOX, detection_msg->header.stamp);
             auto publication_event{diagnostics::event(diagnostics::Type::PublishStart)};
             publication_event.frame = frame_buffer->diagnosticIdentity(); publication_event.prediction_us = ctx.now_us;
@@ -1666,15 +1667,15 @@ void DroneTrackerNode::processFrames() {
                     cv::rectangle(frame, display_box, color, 2, 1);
                 }
 
-                if (out.realtime_box.is_valid)
+                if (out.prediction_box.is_valid)
                 {
-                    // 红色实时预测框
-                    cv::Point p1(out.realtime_box.cx - out.realtime_box.width / 2,
-                                 out.realtime_box.cy - out.realtime_box.height / 2);
-                    cv::Point p2(out.realtime_box.cx + out.realtime_box.width / 2,
-                                 out.realtime_box.cy + out.realtime_box.height / 2);
+                    // Red capture-time prediction box.
+                    cv::Point p1(out.prediction_box.cx - out.prediction_box.width / 2,
+                                 out.prediction_box.cy - out.prediction_box.height / 2);
+                    cv::Point p2(out.prediction_box.cx + out.prediction_box.width / 2,
+                                 out.prediction_box.cy + out.prediction_box.height / 2);
                     cv::rectangle(frame, p1, p2, cv::Scalar(0, 0, 255), 2, 1);
-                    cv::putText(frame, "Real-Time Pred", cv::Point(p1.x, std::max(20, p1.y - 10)),
+                    cv::putText(frame, "Frame Pred", cv::Point(p1.x, std::max(20, p1.y - 10)),
                         cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
                 }
 
@@ -1728,9 +1729,8 @@ void DroneTrackerNode::processFrames() {
 
 #ifdef DRONE_TRACKER_RK3576
 void DroneTrackerNode::publishObservations(const cv::Rect2d *box, std::int64_t stamp_ns,
-    const cv::Matx33d *rotation, bool reset_los, diagnostics::Event value, bool control) {
+    bool reanchored, diagnostics::Event value, bool control) {
     auto bbox{std::make_shared<vision_msgs::msg::Detection2D>()};
-    auto los{std::make_shared<geometry_msgs::msg::TwistStamped>()};
     auto emit{[control](diagnostics::Event event) {
         if (control) {
             if (auto *recorder = diagnostics::active.load(std::memory_order_acquire)) {
@@ -1738,7 +1738,7 @@ void DroneTrackerNode::publishObservations(const cv::Rect2d *box, std::int64_t s
             }
         } else { diagnostics::emit(event); }
     }};
-    if (!observation_builder_->build(box, stamp_ns, rotation, reset_los, *bbox, *los)) {
+    if (!observation_builder_->build(box, stamp_ns, reanchored, *bbox)) {
         value.type = diagnostics::Type::ObservationSuppressed;
         value.reason = diagnostics::Reason::RepeatedTime;
         emit(value);
@@ -1752,36 +1752,27 @@ void DroneTrackerNode::publishObservations(const cv::Rect2d *box, std::int64_t s
     diagnostics::setObservationValues(value, {bbox->bbox.center.position.x, bbox->bbox.center.position.y,
         bbox->bbox.size_x, bbox->bbox.size_y});
     emit(value);
-    value.type = diagnostics::Type::ObservationLos;
-    value.flags &= ~diagnostics::BoxValid;
-    if (!los->header.frame_id.empty()) { value.flags |= diagnostics::BoxValid; }
-    diagnostics::setObservationValues(value, {los->twist.linear.y, los->twist.linear.z,
-        los->twist.angular.y, los->twist.angular.z});
-    emit(value);
     {
         std::lock_guard<std::mutex> lock{bag_mutex_};
-        if (recording_manager_) { recording_manager_->submitObservationPair(
-            continuous_preview_ ? osd_round_.load() : round_number_.load(), bbox, los, control); }
+        if (recording_manager_) { recording_manager_->submitObservation(
+            continuous_preview_ ? osd_round_.load() : round_number_.load(), bbox, control); }
     }
-    // Each call has its own outcome. One failure must not erase the other call's evidence.
-    auto publish{[&](bool is_los) {
-        value.type = control ? (is_los ? diagnostics::Type::ControlLosStart : diagnostics::Type::ControlBboxStart)
-            : (is_los ? diagnostics::Type::LosPublishStart : diagnostics::Type::PublishStart);
+    auto publish{[&]() {
+        value.type = control ? diagnostics::Type::ControlBboxStart : diagnostics::Type::PublishStart;
         value.flags &= ~(diagnostics::Complete | diagnostics::Critical);
         value.reason = diagnostics::Reason::None;
         value.values[6] = now().nanoseconds();
         emit(value);
         const auto start{diagnostics::monotonicNs()};
         try {
-            if (is_los) { los_pub_->publish(*los); } else { detection_pub_->publish(*bbox); }
+            detection_pub_->publish(*bbox);
             value.flags |= diagnostics::Complete;
         } catch (const std::exception &error) {
             value.reason = diagnostics::Reason::PublishException;
             value.flags |= diagnostics::Critical;
             RCLCPP_ERROR(get_logger(), "Observation publication failed: %s", error.what());
         }
-        value.type = control ? (is_los ? diagnostics::Type::ControlLosEnd : diagnostics::Type::ControlBboxEnd)
-            : (is_los ? diagnostics::Type::LosPublishEnd : diagnostics::Type::PublishEnd);
+        value.type = control ? diagnostics::Type::ControlBboxEnd : diagnostics::Type::PublishEnd;
         const auto end{diagnostics::monotonicNs()};
         value.duration_ns = end - start;
         value.values[6] = now().nanoseconds();
@@ -1797,25 +1788,20 @@ void DroneTrackerNode::publishObservations(const cv::Rect2d *box, std::int64_t s
             captured.tracker_frame_id = diagnostics::current_tracker_frame;
             captured.request_id = diagnostics::current_request;
         }
-        if (is_los) {
-            offline::capture(observer_, *los, los_pub_->get_topic_name(), start, end, success, captured, control, stamp_ns);
-        } else {
-            offline::capture(observer_, *bbox, detection_pub_->get_topic_name(), start, end, success, captured, control, stamp_ns);
-        }
+        offline::capture(observer_, *bbox, detection_pub_->get_topic_name(), start, end, success, captured, control, stamp_ns);
     }};
-    publish(false);
-    publish(true);
+    publish();
 }
 
 void DroneTrackerNode::notifyObservationOff() {
     if (!observation_active_ || off_notified_) { return; }
     off_notified_ = true;
     observation_active_ = false;
-    const auto stamp_us{std::max(now().nanoseconds() / 1000, observation_builder_->lastStamp() / 1000 + 1)};
+    const auto stamp_ns{observation_builder_->offStamp(now().nanoseconds())};
     auto event{diagnostics::event(diagnostics::Type::ControlBboxStart)};
     event.flags |= diagnostics::ControlObservation;
-    event.prediction_us = stamp_us;
-    publishObservations(nullptr, stamp_us * 1000, nullptr, true, event, true);
+    event.prediction_us = stamp_ns / 1000;
+    publishObservations(nullptr, stamp_ns, false, event, true);
 }
 #endif
 
@@ -1826,24 +1812,16 @@ void DroneTrackerNode::odom_callback(const nav_msgs::msg::Odometry::SharedPtr ms
 }
 
 #endif
+#ifndef DRONE_TRACKER_RK3576
 void DroneTrackerNode::imu_callback(const sensor_msgs::msg::Imu::SharedPtr msg)
 {
-    // /fpv/gimbal 携带相机到世界的姿态（FLU 约定，由 apm_bridge 发布）。
-    // 跟踪器 KF 只使用相对旋转 R_new^T * R_old，世界系约定无关紧要。
-    // 无论是否 running 都持续积累，保证触发 ON 时历史已就绪。
     const auto& q = msg->orientation;
-#ifdef DRONE_TRACKER_RK3576
-    if (!std::isfinite(q.w) || !std::isfinite(q.x) || !std::isfinite(q.y) || !std::isfinite(q.z)) { return; }
-#endif
     if (q.w == 0.0 && q.x == 0.0 && q.y == 0.0 && q.z == 0.0) { return; }
 
     const int64_t ts_us = rclcpp::Time(msg->header.stamp).nanoseconds() / 1000;
 
     // 四元数 -> 旋转矩阵（与 Eigen toRotationMatrix 同式），归一化后按行列展开
     const double norm = std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
-#ifdef DRONE_TRACKER_RK3576
-    if (!std::isfinite(norm) || norm <= 0) { return; }
-#endif
     const double w = q.w / norm, x = q.x / norm, y = q.y / norm, z = q.z / norm;
     const cv::Matx33d R(
         1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - w * z), 2.0 * (x * z + w * y),
@@ -1852,17 +1830,12 @@ void DroneTrackerNode::imu_callback(const sensor_msgs::msg::Imu::SharedPtr msg)
 
     {
         std::lock_guard<std::mutex> lock(gimbal_mtx_);
-#ifdef DRONE_TRACKER_RK3576
-        gimbal_history_.push(ts_us, R, true);
-#else
         gimbal_history_.push(ts_us, R);
-#endif
     }
     if (observer_ && observer_->input) { observer_->input(TOPIC_GIMBAL, ts_us * 1000); }
-#ifndef DRONE_TRACKER_RK3576
     record(msg, TOPIC_GIMBAL, rclcpp::Time(msg->header.stamp));
-#endif
 }
+#endif
 
 StatusPublisher::StatusPublisher(rclcpp::Node &node, int hz, std::shared_ptr<offline::Observer> observer)
     : observer_{std::move(observer)}

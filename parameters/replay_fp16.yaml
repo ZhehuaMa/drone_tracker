@@ -13,16 +13,12 @@ input:
   # fps：帧/秒；max_frames：帧，0 表示读到结束（整数上限 2147483647）。
   fps: 30.0
   max_frames: 0
-camera:
-  # 焦距和主点单位为像素，必须对应录像解码尺寸；以下不是实测标定。
-  fx: 800.0
-  fy: 800.0
-  cx: 320.0
-  cy: 256.0
+camera: {}
+  # Keep an empty map for configuration compatibility; prediction uses pixels and frame times.
 tracker:
   # 概率/IoU/学习率为 0–1，比例无量纲，位置为像素，间隔/缓存为帧数。
   # DCF 为灰度相关滤波辅助跟踪；model_sz 为像素，PSR 为峰值相对背景指标。
-  # KF 测量噪声为像素平方，过程噪声沿用公共滤波器定义，旋转固定为单位阵。
+  # KF measurement noise is in square pixels; camera rotation is not used.
   # 布尔值仅使用整数 0/1。
   yolo_target_class_id: 2
   yolo_conf_threshold: 0.5
@@ -49,9 +45,6 @@ tracker:
   dcf_sigma_factor: 0.1
   dcf_eps: 0.00001
   kf_r_pos: 4.0
-  kf_r_size: 4.0
   kf_q_a: 50000.0
-  kf_q_size: 1000.0
-  kf_history_len: 60
 output:
   directory: "runs/fp16-001"

@@ -21,7 +21,9 @@ struct Gate {
     std::mutex mutex{}; std::condition_variable changed{}; bool entered{}; std::atomic_bool released{};
     void block() {
         std::unique_lock<std::mutex> lock{mutex}; entered = true; changed.notify_all();
-        changed.wait(lock, [&] { return released.load(); });
+        if (!changed.wait_for(lock, 5s, [&] { return released.load(); })) {
+            throw std::runtime_error{"test did not release the blocked writer"};
+        }
     }
     void wait() {
         std::unique_lock<std::mutex> lock{mutex};
@@ -44,14 +46,82 @@ void inFlight(const std::filesystem::path &root) {
     const auto elapsed{std::chrono::steady_clock::now() - begin};
     auto off{std::make_shared<std_msgs::msg::Header>()}; off->frame_id = "OFF";
     const bool control{session.submit(off, "/fpv/tracker_trigger", rclcpp::Time{3})};
-    const bool pair{session.submitPair(std::make_shared<vision_msgs::msg::Detection2D>(),
-        std::make_shared<geometry_msgs::msg::TwistStamped>(), rclcpp::Time{3}, 0, 0,
-        "/fpv/target_bbox", "/fpv/target_los", true)};
+    const bool box{session.submit(std::make_shared<vision_msgs::msg::Detection2D>(),
+        "/fpv/target_bbox", rclcpp::Time{3}, 0, true)};
     gate.release(); session.stop();
     require(retained.queued == 1 && retained.queued_bytes >= image->data.capacity(), "in-flight image budget released early");
-    require(!second && elapsed < 100ms && control && pair, "image saturation blocked control/admission");
+    require(!second && elapsed < 100ms && control && box, "image saturation blocked control/admission");
     require(result.phase == "incomplete" && result.topics.at("/fpv/tracker_image").written == 1,
         "image gap accounting lost");
+}
+void saturatedBoxTopic(const std::filesystem::path &root) {
+    Gate gate{};
+    BagSession::Options options{};
+    options.catalog = recording::topicCatalog();
+    BagSession session{(root / "drone_rosbag_boxes").string(), [&](const char *stage) {
+        if (std::string{stage} == "open") { gate.block(); }
+    }, {}, options};
+    const auto box{std::make_shared<vision_msgs::msg::Detection2D>()};
+    bool filled{true};
+    for (int i{}; i < 32; ++i) {
+        filled = session.submit(box, "/fpv/target_bbox", rclcpp::Time{i + 1}) && filled;
+    }
+    const bool ordinary{session.submit(box, "/fpv/target_bbox", rclcpp::Time{33})};
+    const bool control{session.submit(box, "/fpv/target_bbox", rclcpp::Time{34}, 0, true)};
+    gate.release();
+    session.stop();
+    const auto counts{session.snapshot().topics.at("/fpv/target_bbox")};
+    require(filled && !ordinary && control && counts.written == 33 && counts.dropped == 1,
+        "ordinary topic saturation consumed the final OFF reservation");
+}
+// Submit repeated controls below the node's one-OFF guard to test the writer independently.
+void controlLimits(const std::filesystem::path &root) {
+    for (const bool by_bytes : {false, true}) {
+        Gate gate{};
+        BagSession::Options options{};
+        options.catalog = recording::topicCatalog();
+        const auto path{root / (by_bytes ? "control_bytes" : "control_slots")};
+        BagSession session{path.string(), [&](const char *stage) {
+            if (std::string{stage} == "open") { gate.block(); }
+        }, {}, options};
+        const auto box{std::make_shared<vision_msgs::msg::Detection2D>()};
+        const auto trigger{std::make_shared<std_msgs::msg::Header>()};
+        const auto submit{[&](std::size_t bytes, bool control) {
+            return session.submit(box, "/fpv/target_bbox", rclcpp::Time{1}, bytes, control);
+        }};
+        constexpr std::size_t topic_bytes{8U * 1024U * 1024U};
+        const bool trigger_rejected{!session.submit(trigger, "/fpv/tracker_trigger", rclcpp::Time{1},
+            topic_bytes + 1)};
+        const bool ordinary_rejected{!submit(topic_bytes + 1, false)};
+        const bool oversized{!submit(BagSession::max_bytes + 1, true)};
+        const std::size_t count{by_bytes ? 5U : BagSession::max_messages};
+        bool filled{true};
+        if (by_bytes) {
+            // Use explicit payload charges to reach the ordinary byte limit without allocating 63 MiB.
+            constexpr auto ordinary_budget{BagSession::max_bytes - BagSession::reserved_bytes};
+            for (int i{}; i < 4; ++i) {
+                filled = submit(ordinary_budget / 4, true) && filled;
+            }
+            const auto imu{std::make_shared<sensor_msgs::msg::Imu>()};
+            filled = !session.submit(imu, "/fpv/gimbal", rclcpp::Time{1}) && filled;
+            filled = submit(BagSession::reserved_bytes, true) && filled;
+        } else {
+            for (std::size_t i{}; i < count; ++i) {
+                filled = submit(0, true) && filled;
+            }
+        }
+        const bool full{!submit(0, true)};
+        const auto peak{session.snapshot()};
+        gate.release();
+        session.stop();
+        const auto counts{session.snapshot().topics.at("/fpv/target_bbox")};
+        require(trigger_rejected && peak.topics.at("/fpv/tracker_trigger").oversized == 1,
+            "trigger bypassed its topic budget");
+        require(ordinary_rejected && oversized && filled && full && peak.peak_messages == count
+            && (by_bytes ? peak.peak_bytes == BagSession::max_bytes : peak.peak_bytes < BagSession::max_bytes)
+            && counts.accepted == count && counts.written == count && counts.dropped == 1 && counts.oversized == 2
+            && session.snapshot().phase == "incomplete", "control box bypassed global capacity or loss accounting");
+    }
 }
 void split(const std::filesystem::path &root) {
     BagSession::Status result{}; BagSession::Options options{}; options.catalog = recording::topicCatalog();
@@ -105,17 +175,16 @@ void fairnessAndReserve(const std::filesystem::path &root) {
     const bool rejected{!reserved.submit(value, "/additional", rclcpp::Time{1})};
     auto off{std::make_shared<std_msgs::msg::Header>()}; off->frame_id = "OFF";
     const bool off_admitted{reserved.submit(off, "/off", rclcpp::Time{1}, 0, true)};
-    const bool pair_admitted{reserved.submitPair(std::make_shared<vision_msgs::msg::Detection2D>(),
-        std::make_shared<geometry_msgs::msg::TwistStamped>(), rclcpp::Time{1}, 0, 0,
-        "/bbox", "/los", true)};
-    for (int index{}; index < 13; ++index) {
+    const bool box_admitted{reserved.submit(std::make_shared<vision_msgs::msg::Detection2D>(),
+        "/fpv/target_bbox", rclcpp::Time{1}, 0, true)};
+    for (int index{}; index < 14; ++index) {
         filled = reserved.submit(value, "/protected", rclcpp::Time{1}, 0, true) && filled;
     }
     const bool full_rejected{!reserved.submit(value, "/protected", rclcpp::Time{1}, 0, true)};
     const auto peak{reserved.snapshot().peak_messages};
     reserve_gate.release(); reserved.stop();
-    require(filled && rejected && off_admitted && pair_admitted && full_rejected && peak == 256,
-        "reserved capacity increased global bound or excluded OFF pair");
+    require(filled && rejected && off_admitted && box_admitted && full_rejected && peak == 256,
+        "reserved capacity increased global bound or excluded OFF box");
     require(result.phase == "incomplete", "reserved queue gaps not reported");
 }
 void faults(const std::filesystem::path &root) {
@@ -238,6 +307,8 @@ int main(int argc, char **argv) {
     std::filesystem::create_directories(root);
     try {
         inFlight(root);
+        saturatedBoxTopic(root);
+        controlLimits(root);
         fairnessAndReserve(root);
         split(root);
         faults(root);

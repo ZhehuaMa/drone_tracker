@@ -58,11 +58,6 @@ int main(int argc, char** argv)
     s.frame_buffer_size = 30;
     s.jump_tolerance = 3;
     s.enable_dcf = false;
-    // IMX265: 6.0mm / 3.45um, 1520 -> 960
-    s.kf_fx = s.kf_fy = 6.0 * 1000.0 / 3.45 * (960.0 / 1520.0);
-    s.kf_cx0 = W / 2.0;
-    s.kf_cy0 = H / 2.0;
-
     auto factory{CreatePlatformFactory()};
     auto builder{factory->createFrameBuilder()};
     auto components{factory->createTrackerComponents({s.yolo_engine_path, s.nanotrack_backbone_path,
@@ -103,8 +98,8 @@ int main(int argc, char** argv)
         TrackerOutput out = tracker->update(ctx);
         const cv::Rect2f nano = tracker->lastNanoBox();
         rows.push_back({static_cast<double>(i), static_cast<double>(static_cast<int8_t>(out.state)),
-                        out.realtime_box.cx, out.realtime_box.cy,
-                        std::max(out.realtime_box.width, out.realtime_box.height),
+                        out.prediction_box.cx, out.prediction_box.cy,
+                        std::max(out.prediction_box.width, out.prediction_box.height),
                         nano.y + nano.height / 2.0, nano.height,
                         static_cast<double>(tracker->lastNanoScore())});
         infos.push_back(out.consumed ? out.info : "(dropped)");

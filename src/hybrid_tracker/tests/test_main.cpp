@@ -8,7 +8,6 @@
 #include <opencv2/opencv.hpp>
 
 #include "dcf_tracker.h"
-#include "rotation_kf.h"
 #include "yolo_detector.h"
 
 static int failures = 0;
@@ -78,119 +77,6 @@ static void testDCF()
     CHECK(ok && center.x > 104 && center.x < 122 && psr >= 0.0f, "DCF large-displacement output sane");
 }
 
-// ---------------------------------------------------------------------------
-// RotationKalmanFilter：匀速 / 旋转补偿约定 / OOSM 顺序无关性
-// ---------------------------------------------------------------------------
-static cv::Matx33d rotZ(double a)
-{
-    const double c = std::cos(a), s = std::sin(a);
-    return cv::Matx33d(c, -s, 0, s, c, 0, 0, 0, 1);
-}
-
-static void testRotationKF()
-{
-    RotationKalmanFilter::Params p;
-    p.fx = p.fy = 200.0;
-    p.cx0 = p.cy0 = 100.0;
-
-    // (a) 匀速 + 单位旋转
-    {
-        RotationKalmanFilter kf(p);
-        const double dt = 1.0 / 30.0;
-        const double v = 30.0; // px/s
-        for (int i = 0; i <= 60; ++i)
-        {
-            const cv::Vec4d z(100 + v * i * dt, 100, 20, 20);
-            if (i == 0)
-                kf.initialize(z, static_cast<int64_t>(i * 1e6), cv::Matx33d::eye());
-            else
-                kf.update(z, static_cast<int64_t>(i * 1e6), cv::Matx33d::eye());
-        }
-        cv::Vec4d pred;
-        const bool ok = kf.predictOnly(static_cast<int64_t>(61 * 1e6), cv::Matx33d::eye(), pred);
-        const double err = std::fabs(pred[0] - (100 + v * 61.0 * dt));
-        CHECK(ok && err < 2.0, "KF constant-velocity 1-step prediction < 2px");
-    }
-
-    // (b) 旋转补偿约定测试：静止目标（世界系固定射线），相机绕 FLU z 轴旋转。
-    //     约定正确 => 多步预测误差接近 0；约定错误（转错方向）=> 比不补偿更差。
-    {
-        auto ray_to_pixel = [&p](const cv::Vec3d& r) {
-            return cv::Vec2d(p.cx0 - p.fx * r[1] / r[0], p.cy0 - p.fy * r[2] / r[0]);
-        };
-        const cv::Vec3d r_c0(1.0, -0.3, -0.2); // 初始像素约 (160, 140)
-        const double omega = 1.5;              // rad/s
-        const double dt = 1.0 / 30.0;
-        const int N = 60;
-        const int H = 10;                      // 预测视野：10 步 (~0.33s)
-
-        auto run = [&](bool compensate, double& mean_err) {
-            RotationKalmanFilter kf(p);
-            double err = 0;
-            int n = 0;
-            for (int i = 0; i <= N; ++i)
-            {
-                const double th = omega * i * dt;
-                const cv::Matx33d R = rotZ(th);
-                const cv::Vec3d r_c = R.t() * r_c0;
-                const cv::Vec2d px = ray_to_pixel(r_c);
-                const cv::Vec4d z(px[0], px[1], 20, 20);
-                const cv::Matx33d R_in = compensate ? R : cv::Matx33d::eye();
-                if (i == 0)
-                    kf.initialize(z, static_cast<int64_t>(i * 1e6), R_in);
-                else
-                    kf.update(z, static_cast<int64_t>(i * 1e6), R_in);
-
-                if (i > N / 2 && i + H <= N)
-                {
-                    const double th_h = omega * (i + H) * dt;
-                    const cv::Vec3d r_h = rotZ(th_h).t() * r_c0;
-                    const cv::Vec2d px_h = ray_to_pixel(r_h);
-                    const cv::Matx33d R_h = compensate ? rotZ(th_h) : cv::Matx33d::eye();
-                    cv::Vec4d pr;
-                    if (kf.predictOnly(static_cast<int64_t>((i + H) * 1e6), R_h, pr))
-                    {
-                        err += std::hypot(pr[0] - px_h[0], pr[1] - px_h[1]);
-                        ++n;
-                    }
-                }
-            }
-            mean_err = n > 0 ? err / n : 1e9;
-        };
-
-        double comp_err = 0, uncomp_err = 0;
-        run(true, comp_err);
-        run(false, uncomp_err);
-        std::printf("      rotation test: compensated=%.3fpx uncompensated=%.3fpx\n", comp_err, uncomp_err);
-        CHECK(comp_err < 1.5, "rotation-compensated 10-step prediction < 1.5px");
-        CHECK(comp_err < uncomp_err / 3.0, "compensated beats uncompensated (FLU/sign convention correct)");
-    }
-
-    // (c) OOSM 回溯语义（与 kalman_filter.py 一致）：乱序测量在基准处校正后，
-    //     之后的历史条目被【纯重传播】替换（不重新应用它们的测量）。
-    //     因此：先 t2 后补 t1 的最终状态 == 只用 {t0, t1} 滤波再外推到 t2。
-    {
-        RotationKalmanFilter b(p), ref(p);
-        const double dt = 1.0; // s
-        auto z_at = [](double t) { return cv::Vec4d(100 + 20 * t, 100 + 5 * t, 20, 20); };
-        const int64_t t0 = 0, t1 = 1000000, t2 = 2000000;
-
-        b.initialize(z_at(0), t0, cv::Matx33d::eye());
-        b.update(z_at(2 * dt), t2, cv::Matx33d::eye()); // 新测量先到
-        b.update(z_at(dt), t1, cv::Matx33d::eye());     // 旧测量回溯校正
-
-        ref.initialize(z_at(0), t0, cv::Matx33d::eye());
-        ref.update(z_at(dt), t1, cv::Matx33d::eye());
-
-        cv::Vec4d xb, xr;
-        b.predictOnly(t2, cv::Matx33d::eye(), xb);
-        ref.predictOnly(t2, cv::Matx33d::eye(), xr);
-        const double diff = std::fabs(xb[0] - xr[0]) + std::fabs(xb[1] - xr[1]) +
-                            std::fabs(xb[2] - xr[2]) + std::fabs(xb[3] - xr[3]);
-        std::printf("      OOSM re-propagation diff vs {t0,t1}+extrapolate: %.3g\n", diff);
-        CHECK(diff < 1e-6, "retroactive update corrects the past and re-propagates (Python parity)");
-    }
-}
 
 // ---------------------------------------------------------------------------
 // CenterKalmanFilter：enable_dcf=false 时的稳心滤波器
@@ -304,8 +190,6 @@ int main()
 {
     std::printf("== GrayscaleDCF ==\n");
     testDCF();
-    std::printf("== RotationKalmanFilter ==\n");
-    testRotationKF();
     std::printf("== CenterKalmanFilter ==\n");
     testCenterKF();
     std::printf("== createOverlappingTiles ==\n");

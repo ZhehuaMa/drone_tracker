@@ -49,6 +49,7 @@ struct Trace {
     bool fail_yolo_prepare{}, throw_yolo_infer{};
     std::atomic<float> target_x{32.0f};
     std::atomic<float> target_score{0.9f};
+    std::atomic<float> nano_shift{0.0f};
     std::vector<std::uint64_t> observed_source_times{};
     std::mutex mutex{};
     std::condition_variable cv{};
@@ -261,7 +262,13 @@ public:
             return model::Result<model::NanoPrediction>::failure(
                 {model::ModelError::ExecutionFailure, "mock", {}, {}, {}, "search injected"});
         }
-        return {{model_test::tensor({1, 2, 15, 15}), model_test::tensor({1, 4, 15, 15}, 5)}};
+        std::vector<float> location(900, 5.0f);
+        const float shift{lifetime_.trace->nano_shift.load()};
+        for (std::size_t index{}; index < 225; ++index) {
+            location[index] += shift;
+            location[450 + index] -= shift;
+        }
+        return {{model_test::tensor({1, 2, 15, 15}), numericTensor({1, 4, 15, 15}, std::move(location))}};
     }
     void reset() noexcept override {}
 
@@ -289,7 +296,6 @@ DetectionThreadLauncher launcher(const std::shared_ptr<Trace> &trace, bool fail 
 TrackerSettings settings() {
     TrackerSettings result{};
     result.enable_dcf = false;
-    result.kf_fx = result.kf_fy = 100;
     return result;
 }
 
@@ -565,43 +571,46 @@ void testNanoFailureWithHighIou() {
     report(*recording.region, "high-iou", "跟踪更新失败");
 }
 void testActualJumpCounters() {
-    Recording recording{diagnostics::Mode::Basic};
-    auto trace{std::make_shared<Trace>()};
-    auto config{settings()};
-    config.yolo_interval = 100;
-    config.jump_tolerance = 3;
-    auto tracker{HybridTracker::CreateInstance(config, components(trace), launcher(trace))};
-    require(tracker->init(), "tracker init");
-    tracker->update(context(1)); waitIdle(*tracker);
-    tracker->update(context(2)); waitIdle(*tracker);
-    HybridTrackerDiagnosticTestAccess::jump(*tracker, 0, -1, -1);
-    tracker->update(context(3)); tracker->update(context(4));
-    HybridTrackerDiagnosticTestAccess::jump(*tracker, 2, 10000, 10000);
-    tracker->update(context(5));
-    HybridTrackerDiagnosticTestAccess::jump(*tracker, 5, -1, -1);
-    const auto persistent{tracker->update(context(6))};
-    require(!persistent.consumed && !persistent.tracking
-                && !persistent.display_box.is_valid && !persistent.realtime_box.is_valid
-                && persistent.state == TrackerState::Tracking,
-            "native jump changed its early-return output or invented TargetLost");
-    bool first{}, second{}, recovered{}, reset{}, basis{};
-    for (const auto &value : captured(*recording.region)) {
-        if (value.type == diagnostics::Type::JumpComparison && value.values[0] == 1 &&
-            (value.flags & diagnostics::OtherBoxValid)) { basis = true; }
-        if (value.type != diagnostics::Type::Decision || !(value.flags & diagnostics::NanoCounter)) { continue; }
-        first |= value.reason == diagnostics::Reason::NanoJump
-                 && value.counts[0] == 0 && value.counts[1] == 1 && value.counts[2] == 1;
-        second |= value.reason == diagnostics::Reason::NanoJump
-                  && value.counts[0] == 1 && value.counts[1] == 2 && value.counts[2] == 2;
-        recovered |= value.reason == diagnostics::Reason::None && value.counts[0] == 2 && value.counts[2] == 0;
-        reset |= value.reason == diagnostics::Reason::NanoJump
-                 && value.counts[0] == 5 && value.counts[1] == 6 && value.counts[2] == 0
-                 && (value.flags & diagnostics::Critical)
-                 && (value.flags & diagnostics::OtherBoxValid) && value.other_box[2] > 0;
+    for (const bool enable_dcf : {false, true}) {
+        Recording recording{diagnostics::Mode::Basic};
+        auto trace{std::make_shared<Trace>()};
+        auto config{settings()};
+        config.enable_dcf = enable_dcf;
+        config.yolo_interval = 100;
+        config.jump_tolerance = 3;
+        auto tracker{HybridTracker::CreateInstance(config, components(trace), launcher(trace))};
+        require(tracker->init(), "tracker init");
+        tracker->update(context(1)); waitIdle(*tracker);
+        tracker->update(context(2)); waitIdle(*tracker);
+        HybridTrackerDiagnosticTestAccess::jump(*tracker, 0, -1, -1);
+        tracker->update(context(3)); tracker->update(context(4));
+        HybridTrackerDiagnosticTestAccess::jump(*tracker, 2, 10000, 10000);
+        tracker->update(context(5));
+        HybridTrackerDiagnosticTestAccess::jump(*tracker, 5, -1, -1);
+        const auto persistent{tracker->update(context(6))};
+        require(!persistent.consumed && !persistent.tracking
+                    && !persistent.display_box.is_valid && !persistent.prediction_box.is_valid
+                    && persistent.state == TrackerState::Tracking,
+                "native jump changed its early-return output or invented TargetLost");
+        bool first{}, second{}, recovered{}, reset{}, basis{};
+        for (const auto &value : captured(*recording.region)) {
+            if (value.type == diagnostics::Type::JumpComparison && value.values[0] == 1 &&
+                (value.flags & diagnostics::OtherBoxValid)) { basis = true; }
+            if (value.type != diagnostics::Type::Decision || !(value.flags & diagnostics::NanoCounter)) { continue; }
+            first |= value.reason == diagnostics::Reason::NanoJump
+                     && value.counts[0] == 0 && value.counts[1] == 1 && value.counts[2] == 1;
+            second |= value.reason == diagnostics::Reason::NanoJump
+                      && value.counts[0] == 1 && value.counts[1] == 2 && value.counts[2] == 2;
+            recovered |= value.reason == diagnostics::Reason::None && value.counts[0] == 2 && value.counts[2] == 0;
+            reset |= value.reason == diagnostics::Reason::NanoJump
+                     && value.counts[0] == 5 && value.counts[1] == 6 && value.counts[2] == 0
+                     && (value.flags & diagnostics::Critical)
+                     && (value.flags & diagnostics::OtherBoxValid) && value.other_box[2] > 0;
+        }
+        require(first && second && recovered && reset && basis, "跳变未达门槛、归零或实际计数/比较框缺失");
+        tracker->finishRound(); tracker.reset();
+        report(*recording.region, "jump-counters", "实际计数 [5 6 0 3");
     }
-    require(first && second && recovered && reset && basis, "跳变未达门槛、归零或实际计数/比较框缺失");
-    tracker->finishRound(); tracker.reset();
-    report(*recording.region, "jump-counters", "实际计数 [5 6 0 3");
 }
 std::vector<std::pair<TrackerOutput, std::pair<float, std::uint64_t>>> runMode(diagnostics::Mode mode,
                                                                                std::array<int, 3> &calls) {
@@ -636,8 +645,8 @@ std::vector<std::pair<TrackerOutput, std::pair<float, std::uint64_t>>> runMode(d
     }
     outputs.push_back({tracker->update(context(8)),
                        {tracker->lastNanoScore(),
-                        static_cast<std::uint64_t>(context(8).now_us)}}); // repeated time must not consume/publish.
-    require(!outputs.back().first.consumed, "重复时间未早退");
+                        static_cast<std::uint64_t>(context(8).now_us)}}); // repeated time suppresses only the observation.
+    require(outputs.back().first.consumed, "重复时间未保持图像与状态路径");
     require(hash(view->mat()) == before, "图像内容变化");
     tracker->finishRound();
     tracker.reset();
@@ -713,7 +722,7 @@ void testHistoricalArbitrationAndWatchdog() {
             if (index == 61) {
                 require(counts[1] == 0 && !counts[2], "watchdog did not fire at sixty-one");
                 require(output.consumed && !output.tracking && output.state == TrackerState::Tracking
-                            && !output.display_box.is_valid && !output.realtime_box.is_valid,
+                            && !output.display_box.is_valid && !output.prediction_box.is_valid,
                         "watchdog changed its timeout output or invented TargetLost");
             }
         }
@@ -996,7 +1005,7 @@ void testTrackingSnapshotOrderAndEarlyReturns() {
         HybridTrackerDiagnosticTestAccess::result(*tracker, saved);
         int snapshots{};
         SnapshotHook hook{[&] { ++snapshots; }};
-        require(!tracker->update(context(1)).consumed, "repeated timestamp was accepted");
+        require(tracker->update(context(1)).consumed, "repeated timestamp suppressed image and state");
         require(!tracker->update({}).consumed, "invalid frame was accepted");
         HybridTrackerDiagnosticTestAccess::jump(*tracker, 0, -1, -1);
         // One jump reaches the original persistent-jump early return.
@@ -1319,6 +1328,125 @@ void testUnknownFrameTime() {
     }
     require(boundaries == 2, "空输入起止记录缺失");
 }
+void testCapturePredictionGeometry() {
+    for (const bool enable_dcf : {false, true}) {
+        auto trace{std::make_shared<Trace>()};
+        auto config{settings()};
+        config.enable_dcf = enable_dcf;
+        config.yolo_interval = 1000;
+        auto tracker{HybridTracker::CreateInstance(config, components(trace), launcher(trace))};
+        require(tracker->init(), "capture prediction init");
+        const cv::Rect2f accepted{40.25f, 30.5f, 20.5f, 30.25f};
+        require(HybridTrackerDiagnosticTestAccess::acceptedMotion(*tracker, context(1).frame, accepted),
+            "capture prediction motion seed failed");
+        trace->fail_searches = 1;
+        const auto output{tracker->update(context(2))};
+        require(output.tracking && output.observation_box.width > 0 && output.observation_box.height > 0,
+            "missed measurement invalidated the capture prediction");
+        require(std::abs(output.observation_box.x - accepted.x) < 1e-5
+            && std::abs(output.observation_box.y - accepted.y) < 1e-5
+            && std::abs(output.observation_box.width - accepted.width) < 1e-5
+            && std::abs(output.observation_box.height - accepted.height) < 1e-5,
+            "capture prediction changed the accepted center-to-top-left geometry or size");
+        tracker->finishRound();
+    }
+}
+void testFailedRecoveryClearsPrediction() {
+    for (const bool enable_dcf : {false, true}) {
+        Recording recording{diagnostics::Mode::Basic};
+        auto trace{std::make_shared<Trace>()};
+        auto config{settings()};
+        config.enable_dcf = enable_dcf;
+        config.yolo_interval = 1000;
+        config.jump_tolerance = 1;
+        auto tracker{HybridTracker::CreateInstance(config, components(trace), launcher(trace))};
+        require(tracker->init(), "failed recovery init");
+        require(HybridTrackerDiagnosticTestAccess::acceptedMotion(
+            *tracker, context(1).frame, {40, 30, 20, 20}), "failed recovery motion seed failed");
+        HybridTrackerDiagnosticTestAccess::jump(*tracker, 1, -1, -1);
+        (void)tracker->update(context(2));
+        require(HybridTrackerDiagnosticTestAccess::hasPrediction(*tracker),
+            "ordinary reacquisition lost its retained prediction");
+        trace->preprocess_error = 1;
+        for (std::uint64_t id{3}; id <= 12; ++id) {
+            YoloResult result{};
+            result.frame_id = id - 1;
+            result.source.width = 100;
+            result.source.height = 80;
+            result.source.capture_time_us = (id - 1) * 10000;
+            result.has_target = true;
+            result.best.box = {40, 30, 20, 20};
+            HybridTrackerDiagnosticTestAccess::result(*tracker, std::move(result));
+            (void)tracker->update(context(id));
+            waitIdle(*tracker);
+            require(HybridTrackerDiagnosticTestAccess::hasPrediction(*tracker) == (id < 12),
+                "ten-failure boundary did not clear the predictor and accepted size together");
+        }
+        tracker->finishRound();
+    }
+}
+void testDcfDisplayCandidateSkipsCenterSmoothing() {
+    const auto first{context(1)};
+    const auto second{context(2)};
+    const cv::Rect2f seed{4, 6, 20, 22};
+    for (const bool enable_dcf : {false, true}) {
+        auto reference_trace{std::make_shared<Trace>()};
+        auto reference_components{components(reference_trace)};
+        NanoDcfTracker::Params reference_params{};
+        reference_params.enable_dcf = enable_dcf;
+        NanoDcfTracker reference{reference_params, std::make_unique<NanoTracker>(
+            std::move(reference_components.nano), std::move(reference_components.nano_preprocessor))};
+        require(reference.init(first.frame, seed), "candidate reference initialization failed");
+        cv::Rect2f raw{};
+        reference_trace->nano_shift = 5.0f;
+        require(reference.update(second.frame, raw), "candidate reference update failed");
+
+        auto trace{std::make_shared<Trace>()};
+        auto config{settings()};
+        config.enable_dcf = enable_dcf;
+        config.yolo_interval = 1000;
+        config.max_position_jump = 10000;
+        config.max_size_jump_ratio = 10000;
+        cv::Rect2f expected{raw};
+        if (!enable_dcf) {
+            CenterKalmanFilter filter{CenterKalmanFilter::Params{config.kf_r_pos, config.kf_q_a}};
+            const cv::Point2f seed_center{seed.x + seed.width / 2.0f, seed.y + seed.height / 2.0f};
+            filter.initialize(seed_center, static_cast<int64_t>(first.frame->timestampUs()));
+            const cv::Point2f raw_center{raw.x + raw.width / 2.0f, raw.y + raw.height / 2.0f};
+            const auto prediction{filter.predictOnly(static_cast<int64_t>(second.frame->timestampUs()))};
+            const auto divergence{std::hypot(prediction.x - raw_center.x, prediction.y - raw_center.y)};
+            const cv::Point2f center{divergence > config.dcf_max_div_factor * (raw.width + raw.height) / 2.0
+                ? raw_center : filter.update(raw_center, static_cast<int64_t>(second.frame->timestampUs()))};
+            expected = {center.x - raw.width / 2.0f, center.y - raw.height / 2.0f, raw.width, raw.height};
+        }
+
+        auto tracker{HybridTracker::CreateInstance(config, components(trace), launcher(trace))};
+        require(tracker->init(), "candidate test init");
+        require(HybridTrackerDiagnosticTestAccess::acceptedMotion(*tracker, first.frame, seed),
+            "candidate test motion seed failed");
+        trace->nano_shift = 5.0f;
+        const auto output{tracker->update(second)};
+        const auto buffered{HybridTrackerDiagnosticTestAccess::bufferedTrackerBox(*tracker)};
+        tracker->finishRound();
+
+        const cv::Rect2f expected_buffered{static_cast<float>(static_cast<int>(expected.x)),
+            static_cast<float>(static_cast<int>(expected.y)), static_cast<float>(static_cast<int>(expected.width)),
+            static_cast<float>(static_cast<int>(expected.height))};
+        cv::Rect2f integer{expected_buffered};
+        integer &= cv::Rect2f{0, 0, 100, 80};
+        const int expected_cx{static_cast<int>(integer.x + integer.width * 0.5f + 0.5f)};
+        const int expected_cy{static_cast<int>(integer.y + integer.height * 0.5f + 0.5f)};
+        require(output.display_box.cx == expected_cx && output.display_box.cy == expected_cy
+            && output.display_box.width == static_cast<int>(integer.width + 0.5f)
+            && output.display_box.height == static_cast<int>(integer.height + 0.5f),
+            "display candidate did not preserve the selected DCF-mode result");
+        require(buffered == expected_buffered,
+            "delayed detector comparison did not retain the display candidate");
+        require(std::abs(output.observation_box.x - raw.x) > 1e-3
+            || std::abs(output.observation_box.y - raw.y) > 1e-3,
+            "candidate test did not distinguish the predictor from the raw measurement");
+    }
+}
 void testModes() {
     std::array<int, 3> reference_calls{};
     const auto reference{runMode(diagnostics::Mode::Off, reference_calls)};
@@ -1333,11 +1461,11 @@ void testModes() {
             require(a.consumed == b.consumed && a.tracking == b.tracking && a.state == b.state &&
                         a.display_box.cx == b.display_box.cx && a.display_box.cy == b.display_box.cy &&
                         a.display_box.width == b.display_box.width && a.display_box.height == b.display_box.height &&
-                        a.realtime_box.cx == b.realtime_box.cx && a.realtime_box.cy == b.realtime_box.cy &&
-                        a.realtime_box.width == b.realtime_box.width &&
-                        a.realtime_box.height == b.realtime_box.height &&
+                        a.prediction_box.cx == b.prediction_box.cx && a.prediction_box.cy == b.prediction_box.cy &&
+                        a.prediction_box.width == b.prediction_box.width &&
+                        a.prediction_box.height == b.prediction_box.height &&
                         a.display_box.is_valid == b.display_box.is_valid &&
-                        a.realtime_box.is_valid == b.realtime_box.is_valid,
+                        a.prediction_box.is_valid == b.prediction_box.is_valid,
                     "模式改变真实算法输出");
         }
     }
@@ -1351,6 +1479,9 @@ int main(int argc, char **argv) {
         testLatestFrames();
         testTimeAndPublication();
         testUnknownFrameTime();
+        testCapturePredictionGeometry();
+        testFailedRecoveryClearsPrediction();
+        testDcfDisplayCandidateSkipsCenterSmoothing();
         testHistoricalArbitrationAndWatchdog();
         testOverwrite();
         testSubmittedSnapshotAfterNanoFailure();

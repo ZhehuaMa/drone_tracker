@@ -90,8 +90,6 @@ def validate_group(group):
         for key in ('labels_sha256', 'scorer_sha256'):
             if not isinstance(truth[key], str) or not SHA256_PATTERN.fullmatch(truth[key]):
                 raise ValueError(f'identity.comparison_group.ground_truth.{key}: SHA-256 required')
-        if group.get('observations', {}).get('publish_prediction') is not False:
-            raise ValueError('identity.comparison_group.ground_truth: capture-time observations required')
     return group
 
 

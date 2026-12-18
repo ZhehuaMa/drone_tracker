@@ -80,6 +80,14 @@ class InputIdentityTests(unittest.TestCase):
         self.assertEqual(left, right)
         self.assertEqual(self.cohort_comparison(left, right)['status'], 'comparable')
 
+    def test_standalone_fixture_records_absent_pose_explicitly(self):
+        fixture = self.fixture('standalone')
+        manifest = common.load(fixture / 'fixture.json')
+        del manifest['files']['attitude.jsonl']
+        (fixture / 'fixture.json').write_text(json.dumps(manifest), encoding='utf-8')
+        group, _, _ = identity.semantic_inputs(fixture, {})
+        self.assertEqual(group['attitude'], 'standalone_no_pose')
+
     def test_runtime_mapping_preserves_immutable_fixture_and_configuration_identity(self):
         fixture = self.fixture('fixture')
         before = common.sha256(fixture / 'algorithm.yaml')

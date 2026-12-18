@@ -37,6 +37,17 @@ def identity(row, field="update_id"):
     return row["run_id"], row["round_id"], row[field]
 
 
+def standalone_observations(events):
+    """Read the append-only run marker; unmarked format 2 remains paired."""
+    for row in events:
+        if row["type"] == "RunStart" and row.get("version", 1) == 2:
+            marker = row["values"][6]
+            if marker not in (0, 2, 3):
+                raise ValueError(f"Unknown observation protocol {marker}")
+            return marker == 3
+    return False
+
+
 def reconcile(run, events):
     frames = {row["frame_id"]: dict(row, disposition="missing_evidence", round_id=0) for row in run["frames"]}
     completed_updates = {

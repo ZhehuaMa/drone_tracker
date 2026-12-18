@@ -33,8 +33,8 @@ public:
     void observeTrigger(const std_msgs::msg::Header &message, std::int64_t receipt, bool defer_on = true);
     /** @brief Discard start commands canceled by a failed or terminated control decision. */
     void cancelPendingStart() noexcept;
-    void submitObservationPair(std::uint64_t round, std::shared_ptr<vision_msgs::msg::Detection2D> bbox,
-        std::shared_ptr<geometry_msgs::msg::TwistStamped> los, bool final_off);
+    void submitObservation(std::uint64_t round, std::shared_ptr<vision_msgs::msg::Detection2D> bbox,
+        bool final_off);
     Handle capture() const;
     const Config &config() const { return config_; }
 

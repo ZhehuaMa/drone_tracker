@@ -26,7 +26,7 @@ def case():
                  'mono_ns': time_us * 1000 + 2_000_000}
         events.append({**event, 'type': 'UpdateEnd', 'flags': event['flags'] | 256})
         if index == 3:
-            events.append({**event, 'type': 'ObservationSuppressed'})
+            events.append({**event, 'type': 'ObservationSuppressed', 'prediction_us': time_us + 50_000})
             continue
         # A width of 0.5 or 0.75 fully inside the one-pixel label gives exact cutoffs.
         width = .5 if index == 0 else .75 if index == 4 else 1

@@ -56,7 +56,7 @@ when it finishes after the window. Nested initialization/catch-up work is not
 added again to update duration.
 
 Operational families include publication counts/validity, invalid spans, gaps,
-initial no-output duration, independent LOS outcomes, observation suppression,
+initial no-output duration, observation suppression,
 update/detector/inference timing, request acceptance/rejection/replacement and
 queue waits, actual clear reasons/recovery, initialization/catch-up outcomes,
 preparation memory/cache cost, supply lateness, and complete frame dispositions.
@@ -70,8 +70,8 @@ Catch-up phases and individual steps belong to windows by their start time and
 retain their full durations when they finish after a window ends.
 
 Latency ends at each successful topic publication completion P. With source offset
-r, actual supply A, saved monotonic origin M0, system origin E0, and observation
-reference R:
+r, actual supply A, observation reference R, saved monotonic origin M0, and system
+origin E0:
 
 | Metric | Formula |
 |---|---|
@@ -79,12 +79,13 @@ reference R:
 | `input_supply_to_publish_ms` | `(P - A) / 1e6` |
 | `prediction_lag_at_publish_ms` | `(P - (M0 + R - E0)) / 1e6` |
 
-For source 1.000 s, supply 1.010 s, reference 1.020 s, and bbox completion
-1.080 s, these are 80, 70, and 60 ms. LOS has its own completion and latency.
+For source 1.000 s, supply 1.010 s, reference 1.020 s, and bbox completion 1.080 s,
+these are 80, 70, and 60 ms. In the standalone protocol, R is the frame capture
+time rather than a pose-selected reference.
 Subscriber receipt and bag-write time are never latency endpoints. Exact source,
 update, request, round and observation identities join the evidence; publication
 time never selects a source frame or label.
-The integrity reader also reconciles each captured bbox/LOS attempt with its raw
+The integrity reader also reconciles each captured target-box attempt with its raw
 diagnostic start, end, outcome, and source identity. A contradictory call result,
 missing attempt, or missing/duplicate timed frame supply makes metrics unavailable.
 

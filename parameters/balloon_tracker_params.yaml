@@ -33,12 +33,9 @@ drone_tracker_node:
       dcf_lambda: 0.0001
       dcf_psr_thresh: 5.0
       dcf_max_div_factor: 0.5        # 中心发散重锚定门限（DCF 与 KF 路径共用）
-      # KF 噪声（旋转补偿回溯卡尔曼滤波；r_pos/q_a 同时用于 enable_dcf=false 时的
-      # 跟踪器内中心平滑 KF）
+      # Center-filter noise used for prediction in both DCF modes.
       kf_r_pos: 4.0
-      kf_r_size: 4.0
       kf_q_a: 50000.0
-      kf_q_size: 1000.0
     mv_camera:
       # settings for MV-IMX264M
       #   flip: true

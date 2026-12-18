@@ -253,11 +253,11 @@ Config loadConfig(const std::filesystem::path &path) {
     dcf.lambda_reg = static_cast<float>(params["lambda_reg"]);
     dcf.fixed_template = static_cast<int>(params["fixed_template"]) != 0;
     dcf.eps = static_cast<float>(params["eps"]);
-    result.parameters.center_kf.r_pos = static_cast<double>(params["r_pos"]);
-    result.parameters.center_kf.q_a = static_cast<double>(params["q_a"]);
+    result.center_r_pos = static_cast<double>(params["r_pos"]);
+    result.center_q_a = static_cast<double>(params["q_a"]);
     require(dcf.model_sz > 1 && dcf.pad > 0 && dcf.sigma_factor > 0 && dcf.lambda_reg > 0 && dcf.eps > 0
-        && result.parameters.max_div_factor > 0 && result.parameters.center_kf.r_pos > 0
-        && result.parameters.center_kf.q_a >= 0, "跟踪参数超出有效范围");
+        && result.parameters.max_div_factor > 0 && result.center_r_pos > 0
+        && result.center_q_a >= 0, "跟踪参数超出有效范围");
     plan(result.warmups, result.pairs);
     return result;
 }

@@ -118,7 +118,7 @@ Config readConfig(rclcpp::Node &node, int argc, char **argv) {
         if (topic.empty() || topic.front() != '/' || !topics.insert(topic).second) {
             throw std::invalid_argument("Input topics must be distinct absolute names");
         }
-        if (topic == "/fpv/target_bbox" || topic == "/fpv/target_los" || topic == "/fpv/tracker_state"
+        if (topic == "/fpv/target_bbox" || topic == "/fpv/tracker_state"
             || topic == "/fpv/tracker_image" || topic == "/mavros/statustext/send") {
             throw std::invalid_argument("Historical output selected as input: " + topic);
         }

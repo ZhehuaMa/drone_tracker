@@ -13,9 +13,9 @@ Read the [algorithm review](../../docs/architecture/ALGORITHM_REVIEW.md) for the
 | [hybrid_tracker.cpp](hybrid_tracker.cpp) | Per-frame state, recovery, detection/tracking arbitration, and output |
 | [yolo_detector.cpp](yolo_detector.cpp) | Asynchronous detection requests, results, and decoding |
 | [nano_tracker.cpp](nano_tracker.cpp) | NanoTrackV3 image features and bounding-box estimation |
-| [dcf_tracker.cpp](dcf_tracker.cpp) | Center fusion using the optional grayscale correlation filter or separate center Kalman filter |
-| [rotation_kf.cpp](rotation_kf.cpp) | Rotation-compensated filtering and historical correction |
-| [target_los.h](target_los.h) | Camera-to-target direction and angular-rate estimation |
+| [dcf_tracker.cpp](dcf_tracker.cpp) | DCF/NanoTrack center fusion, the `CenterKalmanFilter`, and DCF fallback |
+
+`HybridTracker` owns the live center filter, last accepted box size, and recovery frame cache. The YOLO worker owns only its request slot and result slot; detector requests copy the source frame identity and pre-update comparison values rather than borrowing mutable predictor state. All prediction and output rectangles use top-left coordinates after an explicit conversion from center and size.
 
 ## Portable verification
 

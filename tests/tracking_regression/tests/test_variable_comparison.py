@@ -92,8 +92,8 @@ class VariableComparisonTests(unittest.TestCase):
             identity['code']['source_sha256'] = 'd' * 64
             identity['code']['project_libraries'] = {'node': {}, 'worker': {}}
             identity['comparison_group'].update(
-                models=selected, observations={'protocol_version': 2, 'publish_prediction': False,
-                                               'rate_filter_tau': .12, 'image_qos': 'sample',
+                models=selected, observations={'protocol_version': 2,
+                                               'image_qos': 'sample',
                                                'bag_topics': 'sample'},
                 ground_truth={'schema_version': 1, 'labels_sha256': baseline.sha256(labels),
                               'scoring_version': 1, 'scorer_sha256': 'f' * 64})

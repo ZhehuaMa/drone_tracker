@@ -48,7 +48,7 @@ Config readConfig(rclcpp::Node &node) {
         if (!names.emplace(entry.name, entry.id).second) {
             throw std::invalid_argument("Conflicting bag names: " + names.at(entry.name) + " and " + entry.id);
         }
-        if (entry.source == SourceKind::Pair) { entry.max_hz = result.observations_max_hz; }
+        if (entry.source == SourceKind::DirectObservation) { entry.max_hz = result.observations_max_hz; }
         else { entry.max_hz = node.get_parameter(prefix + "max_hz").as_double(); }
         validRate(entry.max_hz, prefix + "max_hz");
         if (entry.protected_event && entry.max_hz != 0) { throw std::invalid_argument(prefix + "max_hz protects events; use 0"); }
@@ -59,10 +59,10 @@ Config readConfig(rclcpp::Node &node) {
         }
         entry.max_messages = messages; entry.max_bytes = bytes;
     }
-    // Unknown pair-specific frequency overrides must not silently bypass the joint policy.
+    // Target-box frequency overrides must not bypass the shared observation policy.
     for (const auto &parameter : node.get_node_parameters_interface()->get_parameter_overrides()) {
-        if (parameter.first == "bag.topics.target_bbox.max_hz" || parameter.first == "bag.topics.target_los.max_hz") {
-            throw std::invalid_argument("Use bag.observations.max_hz for both observation members");
+        if (parameter.first == "bag.topics.target_bbox.max_hz") {
+            throw std::invalid_argument("Use bag.observations.max_hz for target boxes");
         }
     }
     std::ostringstream frozen{};

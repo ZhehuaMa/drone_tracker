@@ -88,6 +88,44 @@ class RunConfigurationTests(unittest.TestCase):
                 common.validate_record(changed, 'run_config')
 
 class VariableFixtureTests(unittest.TestCase):
+    def test_standalone_prepare_without_attitude(self):
+        import subprocess
+        from prepare_fixture import prepare
+        from unittest.mock import patch
+        try:
+            demuxers = subprocess.run(['ffmpeg', '-hide_banner', '-demuxers'],
+                                      text=True, capture_output=True, check=False)
+        except OSError:
+            self.skipTest('FFmpeg executable is unavailable')
+        if demuxers.returncode != 0 or 'rawvideo' not in demuxers.stdout:
+            self.skipTest('FFmpeg rawvideo input is unavailable')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video = root/'source.mkv'
+            video.write_bytes(b'controlled source')
+            rows = [{'pts_us': index*250000, 'timestamp_us': 100000000 + index*250000,
+                     'sequence': index} for index in range(4)]
+            common.write_lines(root/'frames.jsonl', rows)
+            identity = '\n'.join(f'{key} path=/models/{key} sha256=' + ('a'*64) for key in
+                ('tracker.yolo_engine', 'tracker.nano_template_backbone',
+                 'tracker.nano_search_backbone', 'tracker.nano_head'))
+            identity += '\ntracker.yolo_interval=1\ntracker.lost_max_count=20'
+            identity += '\ntracker.frame_buffer_size=30\ncamera.fx=10\ncamera.fy=10'
+            common.write(root/'session.json', {'identity': identity})
+            clip = {'case_id': 'standalone', 'source': {'video': str(video),
+                'frame_logs': [str(root/'frames.jsonl')], 'attitude_bags': [],
+                'session': str(root/'session.json')}, 'analysis_windows': {}}
+            metadata = {'source_start_us': 0, 'source_end_us': 1000000,
+                        'width': 32, 'height': 24, 'source_frame_count': 4}
+            pixels = [bytes([index]) * (32*24) for index in range(4)]
+            frames = lambda path, width, height: iter(pixels)
+            with patch('prepare_fixture.probe_source', return_value=metadata), \
+                    patch('prepare_fixture.raw_frames', side_effect=frames), \
+                    patch('verify_fixture.raw_frames', side_effect=frames):
+                manifest = prepare(clip, root/'standalone')
+            self.assertNotIn('attitude.jsonl', manifest['files'])
+            self.assertFalse((root/'standalone/attitude.jsonl').exists())
+
     def test_recording_tick_quantization_requires_exact_encoded_mapping(self):
         import json
         from unittest.mock import patch
@@ -176,6 +214,13 @@ class VariableFixtureTests(unittest.TestCase):
             tail=prepare(clip,root/'tail')
             self.assertEqual(tail['frame_count'],2)
             self.assertEqual(list(raw_frames(root/'tail/clip.mkv',32,24)),source[2:])
+            attitude_bags = clip['source']['attitude_bags']
+            clip['source']['attitude_bags'] = []
+            standalone = prepare(clip, root/'standalone')
+            self.assertNotIn('attitude.jsonl', standalone['files'])
+            self.assertFalse((root/'standalone/attitude.jsonl').exists())
+            verify(root/'standalone')
+            clip['source']['attitude_bags'] = attitude_bags
             label_file = root / 'ground-truth-source.jsonl'
             box = {'label': 'balloon', 'bbox_xyxy_inclusive': [10, 20, 10, 20]}
             annotations = [{'frame_index': index, 'timestamp_seconds': index / 4,

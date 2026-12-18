@@ -97,6 +97,8 @@ struct Config {
     std::array<std::string, 3> model_hashes{};
     cv::Rect2f box{};
     NanoDcfTracker::Params parameters{};
+    double center_r_pos{};
+    double center_q_a{};
     int warmups{2}, pairs{10}, cpu{-1}, threads{1};
     std::string board{};
 };

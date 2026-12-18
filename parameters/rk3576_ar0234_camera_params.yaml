@@ -97,8 +97,6 @@ drone_tracker_node:
           max_hz: 0.0
         target_bbox:
           name: /fpv/target_bbox
-        target_los:
-          name: /fpv/target_los
         tracker_image:
           name: /fpv/tracker_image
           max_hz: 2.0
@@ -119,8 +117,6 @@ drone_tracker_node:
     save_path: "/tmp/drone-recordings"
     # Live debug image switch. RK3576 bags exclude /fpv/tracker_image in every setting.
     visualized_result: false
-    publish_prediction: false
-    los.rate_filter_tau: 0.12
     # Independent SC233HGS H.264/TS recording; separate from need_save, ROS images and HDMI.
     # Enable only for SC233HGS continuous capture after verifying a local ext4 directory.
     recording:
@@ -179,18 +175,15 @@ drone_tracker_node:
       frame_buffer_size: 30
       jump_tolerance: 3
       enable_dcf: false              # False uses the center Kalman filter; true enables grayscale DCF fusion.
-                                     # The center filter uses kf_r_pos/kf_q_a; rotation-KF output remains separate.
+                                     # The center filter uses kf_r_pos/kf_q_a.
       dcf_fixed_template: true
       dcf_learning_rate: 0.01
       dcf_lambda: 0.0001
       dcf_psr_thresh: 5.0
       dcf_max_div_factor: 0.5        # Center divergence threshold shared by DCF and center-filter paths.
-      # Rotation-compensated Kalman noise. r_pos/q_a also configure center smoothing
-      # when enable_dcf=false.
+      # Center-filter noise used for prediction in both DCF modes.
       kf_r_pos: 4.0
-      kf_r_size: 4.0
       kf_q_a: 50000.0
-      kf_q_size: 1000.0
     mv_camera:
       # Verify this topology and image size at deployment; these are explicit inputs.
       # Choose ar0234 or sc233hgs. SC233HGS supports continuous mode only.

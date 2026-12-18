@@ -10,7 +10,7 @@ python3 tests/tracking_regression/run_suite.py CONFIG.yaml
 
 The file supplies `operation: prepare|run|freeze|compare`, all case inputs, paths, round counts and comparison settings. Extra command-line overrides are rejected. The former `prepare_fixture.py`, `run_batch.py`, `baseline.py` and `compare.py` business interfaces now point to this entry. `verify_fixture.py` remains a read-only inspection tool. Build scripts, SDK tests and the independent sequential `rk3576_tracker_replay CONFIG.yaml` keep their existing interfaces.
 
-A **fixture** is an immutable input directory containing a lossless luminance clip, original frame mapping, recorded gimbal attitude, frozen algorithm and model identities, and any verified target labels. A **qualified run** has complete input, diagnostic and process-cleanup evidence. Explicit versioned thresholds are needed for a performance pass.
+A **fixture** is an immutable input directory containing a lossless luminance clip, original frame mapping, frozen algorithm and model identities, and any verified target labels. Current schema-2 standalone fixtures may omit gimbal attitude; schema-1 legacy pose-driven fixtures still require it. A **qualified run** has complete input, diagnostic and process-cleanup evidence. Explicit versioned thresholds are needed for a performance pass.
 
 ## Configuration and preparation
 
@@ -23,7 +23,7 @@ Each `clips` item requires:
 | `case_id` | Stable letters/digits/hyphens/underscores; identifies this case across cohorts |
 | `source.video` | Original video, including overlay pixels when the specified video has overlays |
 | `source.frame_logs` | Explicit ordered JSONL files containing every source frame's integer `pts_us`, `timestamp_us` and driver `sequence` |
-| `source.attitude_bags` | Explicit ordered SQLite ROS bags with `/fpv/gimbal` `sensor_msgs/msg/Imu` CDR messages |
+| `source.attitude_bags` | Explicit ordered SQLite ROS bags with `/fpv/gimbal` `sensor_msgs/msg/Imu` CDR messages; use `[]` for a schema-2 standalone fixture with no pose track |
 | `source.session` | Original `session.json` whose `identity` records effective algorithm parameters and model hashes |
 | `ground_truth` | Optional balloon labels for the source video or a verified excerpt |
 | `frame_selection_interval` | Optional source-time selection; both `start_seconds` and `end_seconds` are mandatory when present |
@@ -32,7 +32,7 @@ Each `clips` item requires:
 
 An interval is **not a timeout**. `{start_seconds: 55, end_seconds: 75}` selects integer frame times satisfying `55 <= pts < 75`. `{start_seconds: 165, end_seconds: end}` selects from 165 seconds through the verified recording end, including the final decoded frame. Omitting the entire field selects all source frames. Null, an empty object, a missing endpoint, an unknown marker, an empty selection or a range beyond the source timeline fails. Decimal seconds must convert exactly to integer microseconds.
 
-Preparation checks one-to-one source-video/log frame order and timing, constant timestamp epoch, dimensions and a trustworthy final-frame duration or stream end. Nominal FPS is never used to invent a tail. The latest actual attitude at or before the selection start is required; later attitudes retain their due times. Missing frame times, initial attitude, valid camera parameters or model fingerprints fails preparation. No simulated attitude or different recording is substituted. Related sidecars for an overlay video must be proven to match its frames and timing; similar filenames are insufficient.
+Preparation checks one-to-one source-video/log frame order and timing, constant timestamp epoch, dimensions and a trustworthy final-frame duration or stream end. Nominal FPS is never used to invent a tail. For a non-empty attitude input, the latest actual attitude at or before the selection start is required; later attitudes retain their due times. Missing frame times, required initial attitude, valid camera parameters or model fingerprints fails preparation. No simulated attitude or different recording is substituted. An empty `source.attitude_bags` list selects the standalone protocol and omits `attitude.jsonl`; schema-1 legacy fixtures cannot use this option. Related sidecars for an overlay video must be proven to match its frames and timing; similar filenames are insufficient.
 
 Set `operation: prepare`, `prepare: {}` and positive `deadlines.preparation_seconds`/`cleanup_seconds`. Each case is prepared in a bounded process. FFmpeg extracts the source Y plane directly and FFV1 preserves those Gray8 pixels without scaling or a color round trip. File hashes are checked again after decoding. A failed preparation retains diagnostics but removes the runnable fixture marker. Source files are never overwritten.
 
@@ -194,7 +194,7 @@ Existing operation destinations are rejected. A comparison cannot overwrite refe
 
 ```text
 OUTPUT_ROOT/
-  fixtures/CASE/{fixture.json,clip.mkv,frames.jsonl,attitude.jsonl,algorithm.yaml}
+  fixtures/CASE/{fixture.json,clip.mkv,frames.jsonl,algorithm.yaml[,attitude.jsonl]}
   runs/COHORT/CASE/run-NNN/{identity.json,preparation.json,input.jsonl,events.bin,metrics.json,completion.json,...}
   baselines/BASELINE/CASE/baseline.json
   comparisons/COMPARISON/CASE/{comparison.json,comparison.csv,report.md}
@@ -208,7 +208,7 @@ For recordings with `pts_90k`, preparation proves that each encoded 90 kHz times
 
 Suite configuration is version 1; generated per-round settings are version 3. New fixture, preparation, identity, completion, metrics container, baseline and comparison records are version 2. Original diagnostic events and metric formula versions remain unchanged. Historical version-1 records and run configuration version 2 retain fixed-reference validation and read-only inspection. Unknown versions and mixed-version/case cohorts are rejected. Prepare/rerun the reference through the new entry to establish a new group; old evidence is never rewritten.
 
-Comparison conditions include this case's pixels, timing, resolved numeric selection, attitudes, algorithm/model content, windows, preparation/deadline settings, board, Runtime/driver, actual dependencies, CPU policy, userspace workload and observation mode. Source/model locations and the original interval spelling remain provenance. Unrelated case order/list edits and output/config paths do not change this case's semantic conditions. Execution order remains recorded context and can affect thermal observations. ELF dependencies are hashed by SONAME (the dynamic loader's library name); project-built libraries belong to code identity. The effective ROS middleware is measured in a separate non-node probe. Concurrent unrelated userspace processes remain workload conditions; private suite/control processes and kernel threads are recorded separately.
+Comparison conditions include this case's pixels, timing, resolved numeric selection, attitude presence or absence, algorithm/model content, windows, preparation/deadline settings, board, Runtime/driver, actual dependencies, CPU policy, userspace workload and observation mode. A standalone fixture without pose data records `attitude: standalone_no_pose` in its comparison identity. Source/model locations and the original interval spelling remain provenance. Unrelated case order/list edits and output/config paths do not change this case's semantic conditions. Execution order remains recorded context and can affect thermal observations. ELF dependencies are hashed by SONAME (the dynamic loader's library name); project-built libraries belong to code identity. The effective ROS middleware is measured in a separate non-node probe. Concurrent unrelated userspace processes remain workload conditions; private suite/control processes and kernel threads are recorded separately.
 
 Real-model/performance acceptance requires the same specific `HZ-RK3576_WuKong Board`, its system RKNN Runtime 2.3.2 and RKNPU 0.9.8. The tool never changes Runtime, production services or CPU policy. Arrange any required maintenance separately. The historical three-reference/three-repeat fixed-case acceptance in [acceptance.md](../../docs/reports/tracking-regression/acceptance.md) is evidence for the earlier fixed tool, not acceptance of this configurable feature.
 
@@ -369,5 +369,7 @@ The ROS regression runner checks saved `camera.cx/cy` against half the prepared
 image width and height, then omits those retired inputs when creating the node.
 An off-center recording fails with an explicit geometry error because the
 current ROS node always uses the image center. Centered historical recordings
-retain their focal values. The separate standalone `rk3576_tracker_replay`
-configuration format still accepts four explicit intrinsics and is unchanged.
+retain their focal values as metadata. The separate standalone
+`rk3576_tracker_replay` configuration keeps an empty `camera` map; its predictor
+uses pixel motion and frame times, so old four-value intrinsic overrides must be
+removed.

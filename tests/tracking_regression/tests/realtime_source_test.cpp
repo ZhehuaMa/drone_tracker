@@ -626,6 +626,34 @@ void variableDimensionsAndDuration(const std::filesystem::path &root) {
     noChild();
 }
 
+void standaloneWithoutAttitude(const std::filesystem::path &root) {
+    const auto fixture{root / "standalone-fixture"};
+    std::filesystem::create_directory(fixture);
+    for (const char *name : {"fixture.json", "frames.jsonl", "clip.mkv"}) {
+        std::filesystem::copy_file(root / "small-fixture" / name, fixture / name);
+    }
+    auto config{options(root, "standalone-output")};
+    config.fixture = fixture;
+    RealtimeSource source{config};
+    std::size_t callbacks{};
+    source.setAttitudeCallback([&](sensor_msgs::msg::Imu::SharedPtr) { ++callbacks; });
+    require(source.prepare(), "standalone fixture without attitude failed preparation");
+    require(source.start(), "standalone fixture without attitude failed startup");
+    until([&] { return !source.isRunning(); }, 2s, "standalone fixture without attitude did not finish");
+    require(source.status().state == FrameSourceState::Eof && source.status().read == 3
+        && callbacks == 0, "standalone fixture invented or required a pose callback");
+    source.stop();
+    const auto clock{YAML::LoadFile((config.output / "input-clock.json").string())};
+    std::ifstream input_file{config.output / "input.jsonl"};
+    std::vector<YAML::Node> rows{};
+    std::string line{};
+    while (std::getline(input_file, line)) { rows.push_back(YAML::Load(line)); }
+    require(rows.size() == 3, "standalone fixture lost input rows");
+    require(rows.front()["frame_time_us"].as<std::uint64_t>()
+        == clock["e0_us"].as<std::uint64_t>(), "standalone fixture lost its first frame time");
+    noChild();
+}
+
 void supplierCpuIsolation(const std::filesystem::path &root) {
     cpu_set_t original{}, after{};
     require(::sched_getaffinity(0, sizeof(original), &original) == 0, "cannot inspect test CPU set");
@@ -680,6 +708,7 @@ int main(int argc, char **argv) {
             return 0;
         }
         variableDimensionsAndDuration(temporary.path);
+        standaloneWithoutAttitude(temporary.path);
         supplierCpuIsolation(temporary.path);
         optionValidation(temporary.path);
         decodeFailure(temporary.path);

@@ -99,8 +99,6 @@ drone_tracker_node:
           max_hz: 0.0
         target_bbox:
           name: /fpv/target_bbox
-        target_los:
-          name: /fpv/target_los
         tracker_image:
           name: /fpv/tracker_image
           max_hz: 2.0
@@ -119,8 +117,6 @@ drone_tracker_node:
     need_save: true
     save_path: /var/lib/drone_tracker/recordings
     visualized_result: false
-    publish_prediction: false
-    los.rate_filter_tau: 0.12
     osd:
       render_path: cached-overlay
       timing_enabled: true
@@ -168,9 +164,7 @@ drone_tracker_node:
       dcf_psr_thresh: 5.0
       dcf_max_div_factor: 0.5
       kf_r_pos: 4.0
-      kf_r_size: 4.0
       kf_q_a: 50000.0
-      kf_q_size: 1000.0
     mv_camera:
       sensor_model: sc233hgs
       capture_mode: continuous

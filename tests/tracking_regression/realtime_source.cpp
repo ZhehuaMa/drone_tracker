@@ -85,27 +85,34 @@ RealtimeSource::RealtimeSource(SourceOptions options) : options_{std::move(optio
             || duration_us_ != 20000000)) {
         throw std::invalid_argument{"fixed source frame boundaries are invalid"};
     }
-    std::ifstream attitudes{options_.fixture / "attitude.jsonl"};
-    while (std::getline(attitudes, line)) {
-        const auto row{YAML::Load(line)};
-        sensor_msgs::msg::Imu message{};
-        message.header.frame_id = row["frame_id"].as<std::string>();
-        const auto q{row["orientation"]};
-        message.orientation.x = q[0].as<double>(); message.orientation.y = q[1].as<double>();
-        message.orientation.z = q[2].as<double>(); message.orientation.w = q[3].as<double>();
-        for (std::size_t i{}; i < 9; ++i) {
-            message.orientation_covariance[i] = row["orientation_covariance"][i].as<double>();
-            message.angular_velocity_covariance[i] = row["angular_velocity_covariance"][i].as<double>();
-            message.linear_acceleration_covariance[i] = row["linear_acceleration_covariance"][i].as<double>();
+    const auto attitude_path{options_.fixture / "attitude.jsonl"};
+    const bool attitude_present{std::filesystem::exists(attitude_path)};
+    if (attitude_present) {
+        std::ifstream attitudes{attitude_path};
+        while (std::getline(attitudes, line)) {
+            const auto row{YAML::Load(line)};
+            sensor_msgs::msg::Imu message{};
+            message.header.frame_id = row["frame_id"].as<std::string>();
+            const auto q{row["orientation"]};
+            message.orientation.x = q[0].as<double>(); message.orientation.y = q[1].as<double>();
+            message.orientation.z = q[2].as<double>(); message.orientation.w = q[3].as<double>();
+            for (std::size_t i{}; i < 9; ++i) {
+                message.orientation_covariance[i] = row["orientation_covariance"][i].as<double>();
+                message.angular_velocity_covariance[i] = row["angular_velocity_covariance"][i].as<double>();
+                message.linear_acceleration_covariance[i] = row["linear_acceleration_covariance"][i].as<double>();
+            }
+            const auto angular{row["angular_velocity"]}, linear{row["linear_acceleration"]};
+            message.angular_velocity.x = angular[0].as<double>(); message.angular_velocity.y = angular[1].as<double>();
+            message.angular_velocity.z = angular[2].as<double>(); message.linear_acceleration.x = linear[0].as<double>();
+            message.linear_acceleration.y = linear[1].as<double>(); message.linear_acceleration.z = linear[2].as<double>();
+            attitudes_.emplace_back(row["relative_us"].as<std::int64_t>(), std::move(message));
         }
-        const auto angular{row["angular_velocity"]}, linear{row["linear_acceleration"]};
-        message.angular_velocity.x = angular[0].as<double>(); message.angular_velocity.y = angular[1].as<double>();
-        message.angular_velocity.z = angular[2].as<double>(); message.linear_acceleration.x = linear[0].as<double>();
-        message.linear_acceleration.y = linear[1].as<double>(); message.linear_acceleration.z = linear[2].as<double>();
-        attitudes_.emplace_back(row["relative_us"].as<std::int64_t>(), std::move(message));
     }
-    if (attitudes_.empty() || attitudes_.front().first > 0
-        || (schema_version_ == 1 && attitudes_.front().first == 0)) {
+    // Schema 1 is the legacy pose-driven protocol. Schema 2 standalone fixtures
+    // may omit pose data; if supplied, the historical timeline is still required.
+    if ((schema_version_ == 1 || attitude_present)
+        && (attitudes_.empty() || attitudes_.front().first > 0
+            || (schema_version_ == 1 && attitudes_.front().first == 0))) {
         throw std::invalid_argument{"initial attitude missing"};
     }
     status_.state = FrameSourceState::Ready;
@@ -174,7 +181,7 @@ bool RealtimeSource::start() {
     std::ofstream clock{options_.output / "input-clock.json"};
     clock << "{\"m0_ns\":" << m0_ns_ << ",\"e0_us\":" << e0_us_ << "}\n";
     if (!clock) { fail("clock output failed"); return false; }
-    if (attitude_callback_) {
+    if (attitude_callback_ && !attitudes_.empty()) {
         auto message{std::make_shared<sensor_msgs::msg::Imu>(attitudes_.front().second)};
         message->header.stamp = rclcpp::Time{static_cast<std::int64_t>((e0_us_ + attitudes_.front().first) * 1000)};
         attitude_callback_(std::move(message));

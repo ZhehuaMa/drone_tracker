@@ -10,8 +10,8 @@ The pipeline has four components:
 
 1. `YoloV8Detector` asynchronously detects the configured class for initial discovery and later tracking confirmation.
 2. `NanoTracker` uses the NanoTrackV3 neural network to estimate the target box on each frame.
-3. `NanoDcfTracker` combines NanoTrack dimensions with a smoothed center. Its optional DCF, a discriminative correlation filter, locates the center in grayscale images. Disabling DCF selects an independent center Kalman filter.
-4. `RotationKalmanFilter` estimates center, size, and center velocity. It compensates for camera rotation and supports corrections at historical measurement times.
+3. `NanoDcfTracker` combines NanoTrack dimensions with a center selected by the optional DCF, a discriminative correlation filter that locates the center in grayscale images. With DCF disabled, it returns the raw NanoTrack center.
+4. `CenterKalmanFilter` estimates image-space center position and velocity. `HybridTracker` owns this one live filter, stores the last accepted width and height, and constructs all search and output rectangles as top-left boxes.
 
 The shared algorithm receives model backends, preprocessors, and frame-compatibility checks through `TrackerComponents`. It does not load hardware SDKs directly. Jetson uses TensorRT/VPI; RK3576 uses RKNN Runtime. The logical models are YOLO, NanoTrackV3 Backbone, and Head. The Backbone extracts image features; the Head compares them. RK3576 uses separate template and search Backbone files.
 
@@ -45,23 +45,23 @@ Postprocessing reads only the class score selected by `target_class_id`. It rest
 
 There is no `tracking_conf_threshold` parameter or fixed `0.8` score threshold controlling updates to the main pipeline. Failed search preprocessing, inference, or output-contract validation returns a negative score. The fusion tracker treats that frame as failed. Diagnostics retain the raw score.
 
-`NanoDcfTracker` keeps NanoTrack width and height and selects the center as follows:
+`NanoDcfTracker` keeps NanoTrack width and height and selects a candidate center as follows:
 
 - `enable_dcf=true`: use the grayscale DCF center. PSR, the peak strength relative to background response, indicates confidence in this center. If PSR is below its threshold or the DCF center differs too much from NanoTrack, use the NanoTrack center and retrain the DCF template. An unreadable frame also falls back to the NanoTrack center.
-- `enable_dcf=false`: smooth the NanoTrack center with `CenterKalmanFilter`. If its prediction differs too much from NanoTrack, use the NanoTrack center and reset the center filter.
+- `enable_dcf=false`: return the raw NanoTrack center.
 
-Both paths use center-deviation threshold `dcf_max_div_factor * (width + height) / 2`. The center filter is independent of the main `RotationKalmanFilter`. Disabling DCF therefore still applies center smoothing.
+Both paths use center-deviation threshold `dcf_max_div_factor * (width + height) / 2`. With DCF enabled, `NanoDcfTracker` applies it to the DCF and NanoTrack centers. With DCF disabled, `HybridTracker` copies its live `CenterKalmanFilter`, predicts at the frame's capture time, and evaluates the same threshold on that copy. If the NanoTrack center is farther than the threshold, the provisional filter resets to NanoTrack; otherwise it applies provisional smoothing. The copy is committed only if the resulting candidate passes arbitration.
 
 ## 4. Per-frame processing and states
 
 ### 4.1. Input checks and cache
 
-1. Check the frame, components, and platform compatibility. Frame timestamps must increase strictly. Repeated or backward timestamps return `consumed=false`; the caller skips publication for that frame.
-2. Call `predictOnly()` at capture time to obtain the main Kalman prediction.
+1. Check the frame, components, and platform compatibility. Frame timestamps must increase strictly. Repeated or backward timestamps return `consumed=true` so state and debug images remain independent. The ROS observation builder suppresses only the repeated or backward box and records the reason.
+2. Project the live center filter to the frame's capture time and combine it with the last accepted width and height. The tracker converts `(center_x, center_y, width, height)` explicitly to a top-left rectangle before using it for ROI, jump comparisons, or output.
 3. Add the frame to the recovery cache, retaining at most `frame_buffer_size` frames. The cache supplies source images when detection arrives late.
 4. Enter the detecting or tracking branch according to tracker initialization state.
 
-Preserve this coordinate detail when interpreting the current code: `predictOnly()` returns center format `(cx, cy, w, h)`, but `kf_pred_box`, used for ROI and jump comparisons, writes the first two values directly into the top-left fields of `cv::Rect2f`. This path has not converted center coordinates to top-left coordinates. Final output boxes perform their own correct conversion.
+The tracking thread owns the live filter, accepted size, and recovery cache. The detector worker owns no mutable predictor state. A request carries only value-only copies of the source frame identity, capture time, pre-update prediction, and tracking observation.
 
 ### 4.2. Uninitialized: discovery and catch-up
 
@@ -71,15 +71,17 @@ A positive detection from the current round requires its source image to remain 
 
 For example, detection of frame 100 may be read during the frame-104 update. If frame 100 remains cached, initialize there and process frames 101–104. If frame 100 has been evicted, frame 104 cannot substitute for it during initialization.
 
-Successful initialization enters `TargetFound` and resets the main Kalman filter. A failed individual catch-up step does not make the entire `catchupTracker()` call fail; the display box retains the latest successful result. Ten consecutive failed detection initializations clear Kalman state so later requests stop relying on the old predicted ROI.
+Successful initialization seeds a temporary `CenterKalmanFilter` from the source detection and then applies each successful catch-up measurement in capture order. Only after initialization succeeds does the tracker replace its live filter and accepted size. A failed individual catch-up step does not make the entire `catchupTracker()` call fail; the display box retains the latest successful result. Failed initialization or recovery leaves the preceding prediction and size isolated and does not expose partial recovery state.
+
+After ten consecutive source-image initialization failures, the tracker clears the prediction and accepted size. The next detection request therefore starts without a prediction-derived region of interest, allowing full-image reacquisition instead of reusing a repeatedly failing crop.
 
 ### 4.3. Initialized: tracking and jump checks
 
-Each frame first calls `NanoDcfTracker::update()`. A tracking box must differ from both the Kalman prediction and the previous display box to count as a jump. A difference qualifies when center distance exceeds `max_position_jump` pixels or either side-length ratio falls outside `[1/max_size_jump_ratio, max_size_jump_ratio]`.
+Each frame first calls `NanoDcfTracker::update()` and builds a provisional candidate. With DCF disabled, the candidate comes from the copied center filter described in section 3. With DCF enabled, the candidate is the existing DCF/NanoTrack fusion result. A candidate must differ from both the pre-update prediction and the previous display box to count as a jump. A difference qualifies when center distance exceeds `max_position_jump` pixels or either side-length ratio falls outside `[1/max_size_jump_ratio, max_size_jump_ratio]`.
 
-An isolated jump retains the old display box and does not correct the main filter with that measurement. When consecutive jumps reach `jump_tolerance`, clear tracker initialization and boxes, then return early with `consumed=false`. This path does not additionally set `TargetLost`.
+An isolated jump retains the old display box and discards the provisional center-filter copy and candidate size. A later prediction therefore starts from the preceding accepted state. When consecutive jumps reach `jump_tolerance`, clear tracker initialization and boxes, then return early with `consumed=false`. This path does not additionally set `TargetLost`.
 
-A normal measurement updates the display and previous boxes and retains the floating-point tracking result for Kalman correction. A failed tracking update supplies no measurement. State may remain `Tracking`, and output may continue using the existing prediction.
+A normal measurement commits the provisional center filter and accepted size, then updates the display and previous boxes. A failed tracking update supplies no candidate. State may remain `Tracking`, and output projects the existing accepted motion state to that frame's capture time.
 
 Every `yolo_interval` valid updates, attempt another YOLO request. Prefer the Kalman prediction for ROI; otherwise use the display box. Expand ROI width and height by `roi_scale_factor`, make each at least half the corresponding YOLO input dimension, then constrain it to the image.
 
@@ -116,23 +118,15 @@ While initialized, more than `lost_max_count * yolo_interval * 3` consecutive up
 
 State values alone do not establish box validity. Repeated jumps and no-result timeout may clear internal initialization before the next update enters `Detecting`.
 
-## 5. Kalman output and line-of-sight observations
+## 5. Capture-time box output
 
-`RotationKalmanFilter` state is `[cx, cy, w, h, vx, vy]`; measurements are `[cx, cy, w, h]`. It compensates camera rotation and revisits historical states. `predictOnly()` queries a prediction at the requested time without changing internal state or history.
+`CenterKalmanFilter` state is `[cx, cy, vx, vy]`; measurements are `[cx, cy]`. It estimates position and velocity in delivered-image pixels and has no focal-length or camera-orientation input. The last accepted width and height are held separately. A predicted center of `(320, 240)` with size `(80, 40)` becomes the top-left rectangle `(280, 220, 80, 40)`.
 
-Successful initialization or reanchoring resets the filter at the current frame time using the caught-up display box and sets `reset_los=true`. Ordinary tracking measurements correct it with the original floating-point box. YOLO confirmation alone performs no extra correction. Final output prediction uses `ctx.now_us` and `ctx.R_cam_now`.
+Successful initialization or reanchoring seeds a new motion state from the source detection and successful catch-up measurements. Ordinary tracking updates commit only after arbitration. YOLO confirmation alone performs no extra correction. The final observation is projected to the current frame's capture time, not to wall-clock processing time.
 
-`reset_los` is therefore the tracker initialization or re-anchor signal, not ordinary YOLO confirmation and not the pose-generation rate reset. It makes the first valid publishable bbox use `Detection2D.id="reanchored"`. The next ordinary valid bbox returns to an empty `id`, so the marker has a one-valid-box lifetime. Invalid and no-target boxes keep both `frame_id` and `id` empty and do not consume a pending marker. If duplicate-time suppression removes the re-anchor pair itself, the marker remains pending for the next valid publishable bbox; a new tracking round clears it.
+`reanchored` is therefore the tracker initialization or recovery signal, not ordinary YOLO confirmation. It lets the first valid publishable box use `Detection2D.id="reanchored"`. Invalid and no-target boxes keep both `frame_id` and `id` empty and do not consume a pending marker. A new round clears the marker and all predictor state.
 
-`display_box` is an integer display box; `realtime_box` is an integer prediction box. `observation_box` retains double-precision prediction and clips it to the actual input image. Internal filter state is not clipped to image boundaries. The ROS node selects observation time according to its time mode. With `publish_prediction` defaulting to `false`, observations are not all extrapolated to current wall-clock time.
-
-LOS means line of sight, the camera-to-target-center direction. `TargetObservationBuilder` constructs paired box and LOS messages in the node. For pixel center `(u,v)`, the ray in camera FLU coordinates is `(1, -(u-cx)/fx, -(v-cy)/fy)`. FLU axes point forward, left, and up.
-
-Pitch is positive downward; yaw is positive leftward. Angles use radians, `rad`; angular rates use radians per second, `rad/s`. The estimator rotates the previous ray and filtered velocity into the current camera frame before computing direction changes. This compensates the camera's own rotation. Smoothing uses `1-exp(-dt/tau)` with `los.rate_filter_tau` defaulting to `0.12` seconds. Setting it to `0` disables smoothing.
-
-The first sample or a gap exceeding `0.3` seconds starts with zero angular rate. An invalid box, missing/invalid rotation, or successful reanchoring clears rate history. Simulated camera calibration can validate interface behavior but cannot establish physical angular accuracy.
-
-The box marker describes the target-box event only. `/fpv/target_los` keeps its existing `geometry_msgs/msg/TwistStamped` fields and rate-reset behavior; a pose-generation rollback resets pose and LOS rate history without setting or clearing the re-anchor marker.
+`display_box` is an integer display box. `prediction_box` is the integer capture-time prediction used for search and comparison. `observation_box` retains the floating-point capture-time prediction and clips it to the delivered input image. Internal filter state is not clipped to image boundaries, so an edge target can return naturally when its measured center re-enters the image.
 
 ## 6. C++ parameter defaults
 
@@ -159,11 +153,8 @@ These values come from `TrackerSettings`. The ROS node, YAML, and launch setting
 | `jump_tolerance` | `3` | Count threshold for tracking-jump reset and YOLO-jump acceptance. |
 | `enable_dcf` | `true` | Enable the grayscale DCF center; disabling it selects the center filter. |
 | `dcf_max_div_factor` | `0.5` | Center-deviation threshold as a multiple of mean target side length. |
-| `kf_fx`, `kf_fy`, `kf_cx0`, `kf_cy0` | All `0.0` | Focal lengths and principal point in input-image pixels; valid calibration is required at runtime. |
-| `kf_r_pos`, `kf_r_size` | Both `4.0` | Position and size measurement-noise variances. |
+| `kf_r_pos` | `4.0` | Center measurement-noise variance in square pixels. |
 | `kf_q_a` | `5e4` | Acceleration process-noise parameter for center motion. |
-| `kf_q_size` | `1e3` | Size process-noise parameter. |
-| `kf_history_len` | `60` | Main Kalman history length. |
 
 The `dcf` substructure comes from `GrayscaleDCF::Params`: `model_sz=96`, `pad=1.0`, `sigma_factor=0.1`, `learning_rate=0.01`, `psr_thresh=5.0`, `lambda_reg=1e-4`, `fixed_template=true`, and `eps=1e-5`. By default, the template learns at initialization or reanchoring. Tracking-time updates at the configured learning rate occur only when fixed-template mode is disabled.
 
@@ -174,7 +165,6 @@ NanoTrack constants come from `nano_tracker.h`: `score_size=15`, `min_wh=5`, `te
 - [hybrid_tracker.cpp](../../src/hybrid_tracker/hybrid_tracker.cpp): branches, catch-up, jumps, arbitration, and output.
 - [yolo_detector.cpp](../../src/hybrid_tracker/yolo_detector.cpp): request replacement, result snapshots, detection cascade, and postprocessing.
 - [nano_tracker.cpp](../../src/hybrid_tracker/nano_tracker.cpp) and [dcf_tracker.cpp](../../src/hybrid_tracker/dcf_tracker.cpp): neural-network tracking and center fusion.
-- [rotation_kf.cpp](../../src/hybrid_tracker/rotation_kf.cpp) and [target_los.h](../../src/hybrid_tracker/target_los.h): rotation-compensated filtering and LOS estimation.
-- [target_observation.h](../../src/target_observation.h) and [drone_tracker_node.cpp](../../src/drone_tracker_node.cpp): paired messages, time modes, and publication.
+- [drone_tracker_node.cpp](../../src/drone_tracker_node.cpp): capture-time ROS box publication and round control.
 
-Algorithm tests live in [src/hybrid_tracker/tests/](../../src/hybrid_tracker/tests/). They cover model/preprocessing contracts, recovery, diagnostic arbitration, and LOS behavior. See [AGENTS.md](../../AGENTS.md) for build and hardware-verification boundaries. This document describes code behavior; it does not establish real-model, camera, HDMI, sustained-load, or flight acceptance.
+Algorithm tests live in [src/hybrid_tracker/tests/](../../src/hybrid_tracker/tests/). They cover model and preprocessing contracts, recovery, both DCF modes, diagnostic arbitration, jump handling, dropouts, and fresh rounds. See [AGENTS.md](../../AGENTS.md) for build and hardware-verification boundaries. This document describes code behavior; it does not establish real-model, camera, HDMI, sustained-load, or flight acceptance.

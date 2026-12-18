@@ -253,7 +253,10 @@ def prepare(clip, output):
     rows = [row for file in source['frame_logs'] for row in common.lines(file)]
     metadata = probe_source(source['video'], rows)
     start, end, chosen, epoch, windows = resolve_selection(clip, metadata, rows)
-    attitude = extract_attitude([Path(item) for item in source['attitude_bags']], epoch, start, end)
+    # An empty attitude_bags list explicitly selects the standalone box protocol.
+    # Non-empty legacy inputs retain the initial-pose requirement.
+    attitude = extract_attitude([Path(item) for item in source['attitude_bags']], epoch, start, end) \
+        if source['attitude_bags'] else []
     algorithm = freeze_algorithm(common.load(source['session']))
     labels, excerpt_hashes, label_identity = None, None, None
     if label_config is not None:
@@ -288,7 +291,8 @@ def prepare(clip, output):
         if encoder.wait() != 0 or decoded_count != len(rows) or any('pixel_sha256' not in row for row in chosen):
             raise ValueError('source.video: decode/encoder failure or frame count mismatch')
         common.write_lines(output / 'frames.jsonl', chosen)
-        common.write_lines(output / 'attitude.jsonl', attitude)
+        if attitude:
+            common.write_lines(output / 'attitude.jsonl', attitude)
         common.write(output / 'algorithm.yaml', algorithm)
         if labels is not None:
             common.write_lines(output / LABEL_ROWS, labels)
@@ -301,7 +305,8 @@ def prepare(clip, output):
                    'selection_requested': clip.get('frame_selection_interval'), 'analysis_windows': windows,
                    'time_mapping': 'source_header_us - source_epoch_us - start_us',
                    'files': {name: common.sha256(output / name) for name in
-                             ('clip.mkv', 'frames.jsonl', 'attitude.jsonl', 'algorithm.yaml')},
+                             ('clip.mkv', 'frames.jsonl', 'algorithm.yaml')
+                             + (('attitude.jsonl',) if attitude else ())},
                    'tool_sha256': common.sha256(Path(__file__)),
                    'ffmpeg_version': subprocess.check_output(['ffmpeg', '-version'], text=True).splitlines()[0]}
         if label_identity is not None:

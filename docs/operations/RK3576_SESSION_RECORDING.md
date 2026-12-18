@@ -39,15 +39,14 @@ custom policies, target availability checks, installation, and rollback.
 
 Startup preview creates no bag. An established ON round opens one uniquely named
 `drone_rosbag_` session below `save_path`. Repeated ON commands stay in that
-session. OFF offers the original trigger and final invalid bbox/LOS pair before
-sealing admission. A bbox/LOS pair consists of the two observations describing
-the same target and timestamp. The tracker offers them together before ROS
-publication, so a publication failure does not erase their recording evidence.
+session. OFF offers the original trigger and one final invalid target box before
+sealing admission. The tracker offers that exact box before ROS publication, so a
+publication failure does not erase its recording evidence.
 
 ON/OFF forwarding shares the tracker control lock with the decision to open or
 stop a round. For example, if OFF arrives while a worker is opening an established
 round, that round first receives its pending ON. OFF then enters the same session
-before its final pair and sealing. The receipt time is captured when the ROS
+before its final box and sealing. The receipt time is captured when the ROS
 callback begins, before it waits for that control decision.
 
 Continuous preview can accept ON while the previous round is closing; that
@@ -109,7 +108,6 @@ and connect to its already existing subscription.
 | mission_state | /fpv/mission_state | std_msgs/Bool | R | 0 |
 | mission_start | /fpv/mission_start | std_msgs/Bool | R | 0 |
 | target_bbox | /fpv/target_bbox | vision_msgs/Detection2D | H | 0 |
-| target_los | /fpv/target_los | geometry_msgs/TwistStamped | H | 0 |
 | tracker_image | /fpv/tracker_image | sensor_msgs/Image | H | 2 |
 | status_text | /mavros/statustext/send | mavros_msgs/StatusText | H | 0 |
 | radar_target | /fpv/radar/target | nav_msgs/Odometry | H | 0 |
@@ -117,10 +115,10 @@ and connect to its already existing subscription.
 
 `bag.bench_profile=true` adds only `bench_status` at `/bench_pid_tuner/status`
 (`std_msgs/String`, receipt time, zero maximum Hz). It does not start the bench tool.
-Framework topics and unrelated domain topics are excluded. Trigger and the
-bbox/LOS pair use direct tracker interfaces; every other entry has exactly one
-manager-owned subscription. The business gimbal callback continues to update
-algorithm pose history independently.
+Framework topics and unrelated domain topics are excluded. Trigger and the target
+box use direct tracker interfaces; every other entry has exactly one
+manager-owned subscription. `/fpv/gimbal` remains a raw recorded input; the
+RK3576 box path no longer subscribes to it for tracking orientation.
 
 Use `bag.topics.<entry>.name` for startup names. ROS remappings and the node
 namespace also apply. Conflicting resolved names are rejected. Direct names must
@@ -150,8 +148,8 @@ when their long-term average is low. Discarded samples are never saved for a
 catch-up burst. Zero Hz means no frequency sampling; it does not disable a topic.
 Reception and decoding still consume resources before selection.
 
-Use `bag.observations.max_hz` for joint bbox/LOS selection. Separate member-rate
-overrides are rejected. The OFF pair bypasses sampling. Trigger, arm, offboard,
+Use `bag.observations.max_hz` for ordinary target-box selection. The final OFF
+box bypasses sampling. Trigger, arm, offboard,
 mission start/state, tracker/radar state, failsafe, gimbal mode and status text
 are protected events and cannot be frequency sampled. Control commands default
 to full rate but permit an explicit ordinary rate override.
@@ -167,10 +165,11 @@ session contains no image topic metadata. Production keeps publication disabled.
 
 Pending and in-flight message references remain charged until writing releases
 them. The global bounds are 256 message slots and 64 MiB of accounted payload.
-Ordinary work leaves 16 slots and 1 MiB for protected events and the final pair.
-Each ordinary entry has 32 slots and 8 MiB; images have four slots and 32 MiB.
+Ordinary work leaves 16 slots and 1 MiB for protected events and the final OFF box.
+Each ordinary entry has 32 slots and 8 MiB. Images have four slots and 32 MiB.
+The final OFF box can use reserved capacity even when ordinary boxes fill their topic limit.
 `bag.topics.<entry>.max_messages` and `.max_bytes` may lower those defaults.
-Pairs consume two slots and are admitted together. Admission never waits for
+Each target box consumes one slot and is admitted as one message. Admission never waits for
 storage. Scheduling allows at most eight consecutive control items while ordinary
 work is available, and preserves ordering within each entry.
 
@@ -188,6 +187,15 @@ low-level feedback states use reliable/depth 10.
 Gimbal mode uses reliable retained delivery/depth 1. Remaining events and optional
 radar use reliable/depth 10. The catalog records these delivery settings. Separate
 best-effort recorder and algorithm subscriptions can receive different samples.
+
+## Removed LOS topic migration
+
+RK3576 no longer records `/fpv/target_los`. Remove `bag.topics.target_los.name`
+and `bag.topics.target_los.max_hz` from local profiles. Historical bags remain
+readable. If a deployment still consumes that topic, migrate the consumer to
+`/fpv/target_bbox` before switching production to this protocol; do not replace a
+line-of-sight consumer with a target box unless the consumer's calculations have
+also changed.
 The bag therefore describes recorder receipt, not exact algorithm consumption.
 
 ## Storage and summaries
@@ -219,8 +227,8 @@ and incompatible-delivery diagnostics do not prove unknown publisher-level loss.
 unexpected gaps under the selected policy. Policy sampling alone does not make a
 session incomplete. Queue loss is `incomplete`; open/write/close/summary errors
 are `failed`; a detected storage guard is `storage_limited`. A mid-write failure
-can interrupt a pair after its first member reaches disk. Atomic admission is
-not a two-message disk transaction. File presence alone proves neither complete
+can interrupt a queued item after an earlier item reaches disk. Admission is
+not a multi-message disk transaction. File presence alone proves neither complete
 recording nor power-loss durability. Summary failures remain visible in node logs.
 
 ## Build and validation inputs

@@ -15,7 +15,8 @@
 /** @brief Test-only access invokes the same production callback and observes lifecycle state. */
 struct DroneTrackerNodeTestAccess {
     static void attitude(DroneTrackerNode &node, sensor_msgs::msg::Imu::SharedPtr message) {
-        node.imu_callback(std::move(message));
+        // Standalone runs retain fixture timing but do not use gimbal orientation.
+        (void)node; (void)message;
     }
     static bool idle(const DroneTrackerNode &node) {
         return node.run_state_.load() == DroneTrackerNode::RunState::Idle;
@@ -177,13 +178,12 @@ int main(int argc, char **argv) {
         validateRecordedCenter(algorithm["parameters"], width, height);
         auto factory{std::make_unique<RegressionFactory>(std::move(prepared_source))};
         std::vector<rclcpp::Parameter> parameters{};
-        const bool scored{certificate["files"]["ground-truth.jsonl"].IsDefined()};
         for (const auto &entry : algorithm["parameters"]) {
             const auto name{entry.first.as<std::string>()};
             if (name == "camera.cx" || name == "camera.cy" || name.rfind("intrinsics.", 0) == 0) {
                 continue;
             }
-            if (scored && name == "publish_prediction") {
+            if (name == "publish_prediction" || name == "los.rate_filter_tau") {
                 continue;
             }
             const auto model{verified_models.find(name)};
@@ -192,9 +192,6 @@ int main(int argc, char **argv) {
             } else {
                 parameters.push_back(parameter(name, entry.second));
             }
-        }
-        if (scored) {
-            parameters.emplace_back("publish_prediction", false);
         }
         // Freeze test observations while preserving source algorithm parameters and geometry.
         parameters.emplace_back("video_source", (options.fixture / "clip.mkv").string());

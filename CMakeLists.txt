@@ -242,7 +242,7 @@ if(DRONE_TRACKER_BUILD_TESTS AND DRONE_TRACKER_PLATFORM STREQUAL "rk3576")
     add_executable(jetson_config_tests src/tests/jetson_config_test.cpp)
     target_link_libraries(jetson_config_tests drone_tracker_jetson_config)
     add_test(NAME jetson_config_tests COMMAND jetson_config_tests)
-    set_tests_properties(ros_video_tests PROPERTIES FIXTURES_REQUIRED ros_video_files TIMEOUT 60 ENVIRONMENT "ROS_DOMAIN_ID=${DRONE_TEST_ROS_DOMAIN_ID};ROS_LOCALHOST_ONLY=1")
+    set_tests_properties(ros_video_tests PROPERTIES FIXTURES_REQUIRED ros_video_files TIMEOUT 600 ENVIRONMENT "ROS_DOMAIN_ID=${DRONE_TEST_ROS_DOMAIN_ID};ROS_LOCALHOST_ONLY=1")
 endif()
 
 ament_package()

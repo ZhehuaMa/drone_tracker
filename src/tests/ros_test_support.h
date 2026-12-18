@@ -19,6 +19,7 @@ struct Trace {
     std::atomic<int> starts{};
     std::atomic<int> active{};
     std::atomic<int> unsafe_destroy{};
+    std::atomic<float> target_x{32}, target_y{32}, target_width{10}, target_height{10};
     std::mutex mutex{};
     std::condition_variable cv{};
     bool block{};
@@ -152,7 +153,8 @@ public:
         --t.active;
         auto output{model_test::tensor({1, 5, 10})};
         float *data{const_cast<float *>(output.read().data())};
-        data[0] = 32; data[10] = 32; data[20] = 10; data[30] = 10;
+        data[0] = t.target_x.load(); data[10] = t.target_y.load();
+        data[20] = t.target_width.load(); data[30] = t.target_height.load();
         data[40] = t.target ? 0.95f : 0.0f;
         return {{output, 1, 2}};
     }

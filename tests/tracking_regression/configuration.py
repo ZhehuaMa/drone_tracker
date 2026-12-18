@@ -94,8 +94,8 @@ def path_value(value, base, field):
     return str((base / path).resolve())
 
 
-def path_list(value, base, field):
-    if not isinstance(value, list) or not value:
+def path_list(value, base, field, allow_empty=False):
+    if not isinstance(value, list) or (not value and not allow_empty):
         raise ValueError(f'{field}: nonempty path list required')
     result = [path_value(item, base, f'{field}[{index}]') for index, item in enumerate(value)]
     if len(set(result)) != len(result):
@@ -155,7 +155,8 @@ def load_config(path):
         source = clip['source']
         fields(source, {'video', 'frame_logs', 'attitude_bags', 'session'},
                {'video', 'frame_logs', 'attitude_bags', 'session'}, at + '.source')
-        resolved = {key: path_list(value, base, at + '.source.' + key) if key in ('frame_logs', 'attitude_bags')
+        resolved = {key: path_list(value, base, at + '.source.' + key, allow_empty=(key == 'attitude_bags'))
+                    if key in ('frame_logs', 'attitude_bags')
                     else path_value(value, base, at + '.source.' + key) for key, value in source.items()}
         source_paths.extend([resolved['video'], resolved['session'], *resolved['frame_logs'], *resolved['attitude_bags']])
         current = {'case_id': case, 'source': resolved}

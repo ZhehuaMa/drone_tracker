@@ -5,7 +5,6 @@
 #include <string>
 #include <vector>
 
-#include <geometry_msgs/msg/twist_stamped.hpp>
 #include <mavros_msgs/msg/extended_state.hpp>
 #include <mavros_msgs/msg/gpsraw.hpp>
 #include <mavros_msgs/msg/rc_in.hpp>
@@ -65,8 +64,7 @@
     X(radar_state, std_msgs, Int8, int8, "/fpv/radar_state", Receipt, Subscription, 0, true, Reliable, 10) \
     X(mission_state, std_msgs, Bool, bool, "/fpv/mission_state", Receipt, Subscription, 0, true, Reliable, 10) \
     X(mission_start, std_msgs, Bool, bool, "/fpv/mission_start", Receipt, Subscription, 0, true, Reliable, 10) \
-    X(target_bbox, vision_msgs, Detection2D, detection2_d, "/fpv/target_bbox", Header, Pair, 0, false, Direct, 10) \
-    X(target_los, geometry_msgs, TwistStamped, twist_stamped, "/fpv/target_los", Header, Pair, 0, false, Direct, 10) \
+    X(target_bbox, vision_msgs, Detection2D, detection2_d, "/fpv/target_bbox", Header, DirectObservation, 0, false, Direct, 10) \
     X(tracker_image, sensor_msgs, Image, image, "/fpv/tracker_image", Header, Subscription, 2, false, BestEffort, 1) \
     X(status_text, mavros_msgs, StatusText, status_text, "/mavros/statustext/send", Header, Subscription, \
         0, true, Reliable, 10) \
@@ -77,7 +75,7 @@
 
 namespace recording {
 enum class TimestampRule { Header, Stamp, Receipt };
-enum class SourceKind { Subscription, Direct, Pair };
+enum class SourceKind { Subscription, Direct, DirectObservation };
 enum class Delivery { BestEffort, Reliable, Retained, Direct };
 
 /** @brief A fixed message contract; configuration may change names and ordinary policy only. */
@@ -91,7 +89,7 @@ struct TopicDescriptor {
     std::size_t depth{}, max_messages{32}, max_bytes{8U * 1024U * 1024U};
 };
 
-/** @brief Return the 31 application entries, plus the optional known bench entry. */
+/** @brief Return the 30 application entries, plus the optional known bench entry. */
 std::vector<TopicDescriptor> topicCatalog(bool bench = false);
 } // namespace recording
 #endif // DRONE_TRACKER_RECORDING_TOPIC_CATALOG_H

@@ -22,7 +22,7 @@ Use the root README for setup and a minimal run. This index links to detailed gu
 ## Architecture and algorithm
 
 - [Jetson-to-RK3576 architecture and remaining validation](architecture/RK3576_REFACTORING_PLAN.md): responsibilities, platform boundaries, frame ownership, model contracts, and acceptance gaps.
-- [Hybrid tracker algorithm review](architecture/ALGORITHM_REVIEW.md): detection scheduling, tracking, center fusion, recovery, and rotation-compensated output.
+- [Hybrid tracker algorithm review](architecture/ALGORITHM_REVIEW.md): detection scheduling, tracking, center fusion, recovery, and capture-time image-space output.
 - [Shared tracker directory](../src/hybrid_tracker/README.md): source entry points and portable verification commands.
 
 ## Testing and measurement

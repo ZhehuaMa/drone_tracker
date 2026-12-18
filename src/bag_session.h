@@ -74,25 +74,6 @@ public:
             }});
         return admit(std::move(work));
     }
-    /** @brief A pair consumes two slots, and cannot be partially admitted. */
-    bool submitPair(std::shared_ptr<vision_msgs::msg::Detection2D> bbox,
-        std::shared_ptr<geometry_msgs::msg::TwistStamped> los, const rclcpp::Time &stamp,
-        std::size_t bbox_bytes = 0, std::size_t los_bytes = 0,
-        const std::string &bbox_topic = "/fpv/target_bbox", const std::string &los_topic = "/fpv/target_los",
-        bool final_off = false) {
-        if (!bbox_bytes) { bbox_bytes = recording::retainedPayload(*bbox); }
-        if (!los_bytes) { los_bytes = recording::retainedPayload(*los); }
-        Work work{}; work.control = final_off;
-        work.items.push_back({bbox_topic, "vision_msgs/msg/Detection2D", bbox_bytes,
-            [bbox = std::move(bbox), bbox_topic, stamp](rosbag2_cpp::Writer &writer) {
-                writer.write(*bbox, bbox_topic, stamp);
-            }});
-        work.items.push_back({los_topic, "geometry_msgs/msg/TwistStamped", los_bytes,
-            [los = std::move(los), los_topic, stamp](rosbag2_cpp::Writer &writer) {
-                writer.write(*los, los_topic, stamp);
-            }});
-        return admit(std::move(work));
-    }
     void note(const std::string &topic, const std::string &outcome, recording::StampFallback fallback = {},
         bool direct = false, bool snapshot = false, std::uint64_t count = 1) {
         std::lock_guard<std::mutex> lock{mutex_}; if (!accepting_) { return; }
@@ -172,9 +153,16 @@ private:
         std::size_t bytes{}; bool fits{true}, oversized{};
         for (const auto &item : work.items) {
             auto &c{status_.topics[item.topic]}; ++c.attempted; const auto entry{descriptor(item.topic)};
-            if (item.bytes > max_bytes || item.bytes > entry.max_bytes) { fits = false; oversized = true; }
-            if (c.retained >= entry.max_messages
-                || item.bytes > entry.max_bytes - std::min(entry.max_bytes, c.retained_bytes)) { fits = false; }
+            // The final OFF box shares the topic with ordinary boxes, but uses control capacity.
+            const bool final_box{work.control && entry.source == recording::SourceKind::DirectObservation};
+            if (item.bytes > max_bytes || (!final_box && item.bytes > entry.max_bytes)) {
+                fits = false;
+                oversized = true;
+            }
+            if (!final_box && (c.retained >= entry.max_messages
+                || item.bytes > entry.max_bytes - std::min(entry.max_bytes, c.retained_bytes))) {
+                fits = false;
+            }
             if (item.bytes > max_bytes - std::min(max_bytes, bytes)) { fits = false; }
             else { bytes += item.bytes; }
         }

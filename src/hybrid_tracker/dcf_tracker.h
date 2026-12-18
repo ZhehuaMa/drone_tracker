@@ -66,8 +66,8 @@ private:
  * @brief 轻量中心平滑卡尔曼滤波器（状态 [cx, cy, vx, vy]，匀速模型）。
  *
  * enable_dcf=false 时承担 DCF 的"稳心"角色：抑制 NanoTrack 中心的逐帧抖动。
- * 与主管线的旋转补偿回溯 KF 相互独立——本滤波器只做局部抖动抑制（帧时间戳
- * 驱动），不感知相机旋转；发散重锚定由 NanoDcfTracker 的门限负责。
+ * The filter uses image pixels and frame timestamps only. It does not read
+ * camera orientation; divergence reset ownership remains in HybridTracker.
  */
 class CenterKalmanFilter
 {
@@ -124,7 +124,6 @@ public:
         std::string head_path;
         bool enable_dcf = true;
         GrayscaleDCF::Params dcf;
-        CenterKalmanFilter::Params center_kf;  // enable_dcf=false 时的中心平滑 KF
         float max_div_factor = 0.5f;           // 中心发散门限（× 平均边长），DCF 与 KF 路径共用
     };
 
@@ -151,7 +150,6 @@ private:
     Params params_;
     std::unique_ptr<NanoTracker> nano_;
     std::unique_ptr<GrayscaleDCF> dcf_;
-    CenterKalmanFilter center_kf_;
     bool has_prev_center_ = false;
     cv::Point2f prev_center_;
     float last_score_ = 0.0f;

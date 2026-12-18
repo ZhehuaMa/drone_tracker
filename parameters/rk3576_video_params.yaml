@@ -94,8 +94,6 @@ drone_tracker_node:
           max_hz: 0.0
         target_bbox:
           name: /fpv/target_bbox
-        target_los:
-          name: /fpv/target_los
         tracker_image:
           name: /fpv/tracker_image
           max_hz: 2.0
@@ -114,8 +112,6 @@ drone_tracker_node:
     need_save: false
     save_path: "/tmp/drone-recordings"
     visualized_result: true
-    publish_prediction: false
-    los.rate_filter_tau: 0.12
     # HDMI 显示独立于 ROS 调试图像；全部 osd 参数只在启动时生效。
     osd:
       render_path: cached-overlay # 回退示例：render_path: legacy（修改后重启节点）。
@@ -176,9 +172,6 @@ drone_tracker_node:
       dcf_lambda: 0.0001
       dcf_psr_thresh: 5.0
       dcf_max_div_factor: 0.5        # 中心发散重锚定门限（DCF 与 KF 路径共用）
-      # KF 噪声（旋转补偿回溯卡尔曼滤波；r_pos/q_a 同时用于 enable_dcf=false 时的
-      # 跟踪器内中心平滑 KF）
+      # Center-filter noise used for prediction in both DCF modes.
       kf_r_pos: 4.0
-      kf_r_size: 4.0
       kf_q_a: 50000.0
-      kf_q_size: 1000.0

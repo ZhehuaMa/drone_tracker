@@ -3,6 +3,7 @@
 #include "platform/rk3576/video_frame_source.h"
 #include "platform/rk3576/host_frame.h"
 
+#include <cstdlib>
 #include <filesystem>
 #include <future>
 #include <sched.h>
@@ -14,6 +15,10 @@
 std::unique_ptr<PlatformFactory> CreatePlatformFactory() { throw std::logic_error("Test must inject factory"); }
 struct DroneTrackerNodeTestAccess {
     static const diagnostics::SharedRegion *diagnostics(const DroneTrackerNode &node) { return node.diagnostic_client_ ? node.diagnostic_client_->region() : nullptr; }
+    static bool controlBusy(DroneTrackerNode &node) {
+        std::unique_lock<std::mutex> probe{node.control_mutex_, std::try_to_lock};
+        return !probe.owns_lock();
+    }
     static bool idle(const DroneTrackerNode &node) { return node.run_state_ == DroneTrackerNode::RunState::Idle; }
     static std::uint64_t round(const DroneTrackerNode &node) { return node.round_number_.load(); }
     static std::uint64_t replacements(DroneTrackerNode &node) {
@@ -21,33 +26,17 @@ struct DroneTrackerNodeTestAccess {
     }
     static rclcpp::QoS endpointQos(const DroneTrackerNode &node, const std::string &topic) {
         if (topic == "/fpv/target_bbox") { return node.detection_pub_->get_actual_qos(); }
-        if (topic == "/fpv/target_los") { return node.los_pub_->get_actual_qos(); }
         if (topic == "/fpv/tracker_image") { return node.image_pub_->get_actual_qos(); }
-        if (topic == "/fpv/gimbal") { return node.gimbal_sub_->get_actual_qos(); }
         throw std::runtime_error("No business subscription for this recording-only topic");
-    }
-    static void cameraPose(DroneTrackerNode &node, const sensor_msgs::msg::Imu::SharedPtr &message) {
-        node.imu_callback(message);
     }
     static CameraIntrinsics intrinsics(const DroneTrackerNode &node) { return node.cam_intrinsics_; }
     static auto metadata(const DroneTrackerNode &node) { return node.intrinsicsMetadata(); }
-    static double losYaw(DroneTrackerNode &node, double x, double y) {
-        vision_msgs::msg::Detection2D box_message{};
-        geometry_msgs::msg::TwistStamped los{};
-        const cv::Rect2d box{x - 1, y - 1, 2, 2};
-        const auto rotation{cv::Matx33d::eye()};
-        node.observation_builder_->build(&box, 1000000000, &rotation, false, box_message, los);
-        return los.twist.linear.z;
+    static void recordingHook(DroneTrackerNode &node, std::function<void(const char *)> hook) {
+        node.recording_hook_ = std::move(hook);
     }
     static BagSession::Status bagStatus(DroneTrackerNode &node) {
         std::lock_guard<std::mutex> lock{node.bag_status_mutex_};
         return node.last_bag_status_;
-    }
-    static cv::Matx33d rotation(DroneTrackerNode &node) {
-        std::lock_guard<std::mutex> lock{node.gimbal_mtx_};
-        cv::Matx33d result{cv::Matx33d::eye()};
-        node.gimbal_history_.latest(result);
-        return result;
     }
 };
 namespace {
@@ -227,7 +216,8 @@ rclcpp::NodeOptions options(std::vector<rclcpp::Parameter> extra = {}) {
         {"tracker.nano_template_backbone", "template.rknn"}, {"tracker.nano_search_backbone", "search.rknn"},
         {"tracker.nano_head", "head.rknn"}, {"camera.fx", 100.0}, {"camera.fy", 110.0},
         {"tracker.enable_dcf", false},
-        {"tracker.yolo_interval", 1}, {"tracker.lost_max_count", 2}, {"visualized_result", true}};
+        {"tracker.yolo_interval", 1}, {"tracker.lost_max_count", 2}, {"visualized_result", true},
+        {"diagnostics.mode", "off"}};
     for (const auto &parameter : extra) {
         values.erase(std::remove_if(values.begin(), values.end(), [&](const auto &v) {
             return v.get_name() == parameter.get_name();
@@ -247,8 +237,6 @@ struct Harness {
     rclcpp::executors::SingleThreadedExecutor executor{};
     std::vector<vision_msgs::msg::Detection2D> detections{};
     std::vector<sensor_msgs::msg::Image> images{};
-    std::vector<geometry_msgs::msg::TwistStamped> observations{};
-    rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr los{};
     std::vector<int> states{};
     rclcpp::Subscription<vision_msgs::msg::Detection2D>::SharedPtr detection{};
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image{};
@@ -257,15 +245,15 @@ struct Harness {
     Harness(const rclcpp::NodeOptions &config = options(),
             std::function<std::thread(std::function<void()>)> launch = {},
             std::function<void(const char *)> hook = {}, const std::string &video = {},
-            std::unique_ptr<osd::DisplayBackend> display = {}) {
+            std::unique_ptr<osd::DisplayBackend> display = {},
+            std::shared_ptr<SourceTrace> custom_source = {}) {
+        if (custom_source) { source = custom_source; }
         source->video = video;
         node = std::make_shared<DroneTrackerNode>(config, std::make_unique<Factory>(trace, source, paths),
                                                 launch, hook, std::move(display));
         node->startService();
         detection = observer->create_subscription<vision_msgs::msg::Detection2D>("/fpv/target_bbox", 100,
             [this](vision_msgs::msg::Detection2D::SharedPtr msg) { detections.push_back(*msg); });
-        los = observer->create_subscription<geometry_msgs::msg::TwistStamped>("/fpv/target_los", 100,
-            [this](geometry_msgs::msg::TwistStamped::SharedPtr msg) { observations.push_back(*msg); });
         image = observer->create_subscription<sensor_msgs::msg::Image>("/fpv/tracker_image", rclcpp::QoS{100}.best_effort(),
             [this](sensor_msgs::msg::Image::SharedPtr msg) { images.push_back(*msg); });
         state = observer->create_subscription<std_msgs::msg::Int8>("/fpv/tracker_state", 100,
@@ -410,8 +398,6 @@ void calibrationConfiguration() {
             "Shared center or focal provenance differs");
         require(std::abs(camera.fx - (partial ? 912.3456789012345 : 2000.0 / 3)) < 1e-10,
             "Partial focal override was changed");
-        require(std::abs(DroneTrackerNodeTestAccess::losYaw(*node, 60, 40)
-            - std::atan2(-10.0 / camera.fx, 1.0)) < 1e-12, "LOS did not use resolved tracking calibration");
         for (const auto &parameter : std::vector<rclcpp::Parameter>{{"mv_camera.focal_length_mm", 8.0},
                  {"mv_camera.pixel_size_um", 2.0}, {"mv_camera.width_px", 300}}) {
             const auto rejected{node->set_parameter(parameter)};
@@ -448,6 +434,13 @@ void calibrationConfiguration() {
 }
 
 void configuration() {
+    bool retired_override_rejected{};
+    try {
+        Harness h{options({{"publish_prediction", true}})};
+    } catch (const std::invalid_argument &error) {
+        retired_override_rejected = std::string{error.what()}.find("capture time") != std::string::npos;
+    }
+    require(retired_override_rejected, "retired pose-time override lacked actionable migration");
     for (const auto &parameter : std::vector<rclcpp::Parameter>{
         {"tracker.yolo_engine", ""}, {"tracker.nano_template_backbone", ""},
         {"tracker.nano_search_backbone", ""}, {"tracker.nano_head", ""}, {"tracker.nano_backbone", "mixed"},
@@ -455,8 +448,7 @@ void configuration() {
         {"camera.cy", std::numeric_limits<double>::quiet_NaN()}, {"use_sim_time", true},
         {"use_history_timestamp", true}, {"osd.width", 0}, {"osd.frame_stale_ms", 0},
         {"osd.render_path", "invalid"}, {"osd.battery_cells", -1}, {"osd.refresh_hz", std::numeric_limits<double>::infinity()},
-        {"osd.connector", ""}, {"los.rate_filter_tau", -1.0},
-        {"los.rate_filter_tau", std::numeric_limits<double>::infinity()}}) {
+        {"osd.connector", ""}}) {
         auto source{std::make_shared<SourceTrace>()};
         bool rejected{false};
         try {
@@ -466,7 +458,7 @@ void configuration() {
         require(rejected && source->starts == 0 && !source->active, "invalid configuration started source");
     }
     Harness h{};
-    for (const auto &parameter : std::vector<rclcpp::Parameter>{{"publish_prediction", true}, {"los.rate_filter_tau", 0.0},
+    for (const auto &parameter : std::vector<rclcpp::Parameter>{
         {"bag.observations.max_hz", 10.0}, {"bag.max_file_bytes", 1048576}}) {
         const auto result{h.node->set_parameter(parameter)};
         require(!result.successful, "observation startup parameter changed at runtime");
@@ -648,14 +640,7 @@ void cameraContracts() {
         params.append_parameter_override("visualized_result", false);
         {
             Harness off{params};
-            require(DroneTrackerNodeTestAccess::rotation(*off.node) == cv::Matx33d::eye(), "Missing pose not identity");
-            auto imu{off.observer->create_publisher<sensor_msgs::msg::Imu>("/fpv/gimbal", rclcpp::QoS{1}.best_effort())};
             off.pump(150ms);
-            sensor_msgs::msg::Imu pose{};
-            pose.header.stamp = off.observer->now(); pose.orientation.w = std::sqrt(0.5); pose.orientation.z = std::sqrt(0.5);
-            imu->publish(pose); off.pump(30ms);
-            require(std::abs(DroneTrackerNodeTestAccess::rotation(*off.node)(0, 1) + 1.0) < 1e-9,
-                    "Camera pose lookup changed");
             off.trace->target = true; off.trace->block = true;
             off.node->run();
             {
@@ -865,22 +850,28 @@ void observationEndpoints() {
         require(qos.reliability == reliability && qos.depth == depth, "observation endpoint QoS mismatch");
     }};
     check("/fpv/target_bbox", true, RMW_QOS_POLICY_RELIABILITY_RELIABLE, 10);
-    check("/fpv/target_los", true, RMW_QOS_POLICY_RELIABILITY_RELIABLE, 10);
     check("/fpv/tracker_image", true, RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT, 1);
-    check("/fpv/gimbal", false, RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT, 10);
+    require(h.observer->get_publishers_info_by_topic("/fpv/target_los").empty(),
+        "removed LOS endpoint was recreated");
+    require(h.observer->get_subscriptions_info_by_topic("/fpv/gimbal").empty(),
+        "tracking-only gimbal endpoint was recreated");
     require(h.observer->get_subscriptions_info_by_topic("/mavros/imu/data").empty(),
         "disabled recording created body-IMU subscription");
     h.node->stop(); h.pump(30ms);
-    require(h.detections.empty() && h.observations.empty() && h.images.empty(), "OFF before ON published");
+    require(h.detections.empty() && h.images.empty(), "OFF before ON published");
     auto imu{h.observer->create_publisher<sensor_msgs::msg::Imu>("/mavros/imu/data", rclcpp::QoS{100}.best_effort())};
     h.trace->target = true;
+    h.trace->target_x = 32.5;
+    h.trace->target_y = 20.25;
+    h.trace->target_width = 20.5;
+    h.trace->target_height = 30.25;
     h.node->run();
     for (int index{}; index < 20; ++index) {
         sensor_msgs::msg::Imu message{};
         message.header.stamp = h.observer->now(); message.orientation.w = 1;
         imu->publish(message); h.pump(10ms);
     }
-    h.until([&] { return h.detections.size() > 4 && h.observations.size() == h.detections.size(); }, "paired endpoints");
+    h.until([&] { return h.detections.size() > 4; }, "standalone endpoints");
     require(std::any_of(h.detections.begin(), h.detections.end(), [](const auto &message) {
         return !message.header.frame_id.empty();
     }), "no valid bbox for MAVROS-only test");
@@ -893,42 +884,91 @@ void observationEndpoints() {
         return !message.header.frame_id.empty();
     })};
     require(ordinary != h.detections.end() && ordinary->id.empty(), "ordinary box retained marker");
+    require(std::any_of(h.detections.begin(), h.detections.end(), [](const auto &message) {
+        const bool fractional_center{
+            std::abs(message.bbox.center.position.x - std::round(message.bbox.center.position.x)) > 1e-6
+            || std::abs(message.bbox.center.position.y - std::round(message.bbox.center.position.y)) > 1e-6};
+        const bool fractional_size{
+            std::abs(message.bbox.size_x - std::round(message.bbox.size_x)) > 1e-6
+            || std::abs(message.bbox.size_y - std::round(message.bbox.size_y)) > 1e-6};
+        return fractional_center && fractional_size;
+    }), "published box lost floating-point precision");
     require(std::all_of(h.detections.begin(), h.detections.end(), [](const auto &message) {
         return message.id.empty() || message.id == "reanchored";
     }), "bbox id outside contract");
     require(std::all_of(h.detections.begin(), h.detections.end(), [](const auto &message) {
         return !message.header.frame_id.empty() || message.id.empty();
     }), "invalid bbox carried marker");
-    require(std::all_of(h.observations.begin(), h.observations.end(), [](const auto &message) {
-        return message.header.frame_id.empty();
-    }), "MAVROS-only input became camera pose");
     h.node->stop(); h.pump(50ms);
-    require(h.observations.size() == h.detections.size(), "paired topic counts");
-    require(h.detections.back().header.frame_id.empty() && h.detections.back().id.empty()
-        && h.observations.back().header.frame_id.empty(), "OFF valid");
-    for (std::size_t index{}; index < h.detections.size(); ++index) {
-        require(h.detections[index].header.stamp == h.observations[index].header.stamp, "paired time mismatch");
-    }
+    require(h.detections.back().header.frame_id.empty() && h.detections.back().id.empty(),
+        "OFF control box valid");
     const auto count{h.detections.size()}, images{h.images.size()};
     h.node->stop(); h.pump(50ms);
-    require(h.detections.size() == count && h.observations.size() == count && h.images.size() == images,
+    require(h.detections.size() == count && h.images.size() == images,
         "duplicate OFF or ROS preview after OFF");
 }
 
+void imageOnlyPrediction() {
+    const auto capture{static_cast<std::uint64_t>(rclcpp::Clock{RCL_SYSTEM_TIME}.now().nanoseconds() / 1000)};
+    for (const bool dcf : {false, true}) {
+        auto run{[&](double focal, double rotation) {
+            std::atomic<int> hooks{};
+            Harness h{options({{"camera.fx", focal}, {"tracker.enable_dcf", dcf}, {"tracker.yolo_interval", 1000},
+                {"need_save", false}, {"visualized_result", false}}), {}, [&](const char *) { ++hooks; }};
+            require(DroneTrackerNodeTestAccess::intrinsics(*h.node).fx == focal, "wrong resolved focal override");
+            auto imu{h.observer->create_publisher<sensor_msgs::msg::Imu>("/fpv/gimbal", rclcpp::QoS{10}.best_effort())};
+            h.source->fixed_timestamp = capture;
+            h.source->fixed_timestamp_step = 10000;
+            h.source->limit = 12;
+            h.trace->target = true;
+            sensor_msgs::msg::Imu sample{};
+            sample.orientation.w = std::cos(rotation);
+            sample.orientation.z = std::sin(rotation);
+            sample.header.stamp = rclcpp::Time{static_cast<std::int64_t>(capture * 1000)};
+            imu->publish(sample);
+            h.node->run();
+            h.until([&] {
+                imu->publish(sample);
+                return DroneTrackerNodeTestAccess::idle(*h.node) && h.detections.size() == 12;
+            }, "fixed image sequence did not complete");
+            h.trigger("OFF");
+            h.node->shutdown();
+            require(hooks == 0, "disabled bag recorder invoked a synchronization hook");
+            require(h.detections.back().header.frame_id == "camera_frame", "no valid image-only prediction");
+            return h.detections.back();
+        }};
+        const auto reference{run(100., 0.)};
+        require(run(200., 0.) == reference && run(100., 0.7) == reference,
+            "focal or gimbal input changed the same capture-time box");
+    }
+}
+
 void repeatedObservationKeepsImageAndState() {
-    Harness h{options({{"publish_prediction", true}})};
+    Harness h{};
     const auto now_us{h.observer->now().nanoseconds() / 1000};
     h.source->fixed_timestamp = now_us - 100000;
-    h.source->fixed_timestamp_step = 1000;
+    h.source->fixed_timestamp_step = 0;
     h.source->limit = 8;
-    auto pose{std::make_shared<sensor_msgs::msg::Imu>()};
-    pose->header.stamp = rclcpp::Time{(now_us - 10000) * 1000}; pose->orientation.w = 1;
-    DroneTrackerNodeTestAccess::cameraPose(*h.node, pose);
     h.node->run();
-    h.until([&] { return DroneTrackerNodeTestAccess::idle(*h.node); }, "repeated pose round did not end");
+    h.until([&] { return DroneTrackerNodeTestAccess::idle(*h.node); }, "repeated timestamp round did not end");
     h.pump(50ms);
-    require(h.detections.size() == 1 && h.observations.size() == 1, "repeated reference was published");
+    require(h.detections.size() == 1, "repeated timestamp was published");
     require(h.images.size() == 8 && !h.states.empty(), "observation suppression also suppressed images or state");
+    const auto first_stamp{h.detections.front().header.stamp};
+    h.source->fixed_timestamp = now_us - 200000;
+    h.source->fixed_timestamp_step = 1000;
+    h.source->limit = 2;
+    h.node->run();
+    h.until([&] { return DroneTrackerNodeTestAccess::idle(*h.node); }, "round restart did not end");
+    require(h.detections.size() == 3
+        && rclcpp::Time{h.detections.back().header.stamp}.nanoseconds() < rclcpp::Time{first_stamp}.nanoseconds(),
+        "round restart did not clear the observation-time guard");
+    h.source->fixed_timestamp = now_us - 300000;
+    h.source->fixed_timestamp_step = -1000;
+    h.node->run();
+    h.until([&] { return DroneTrackerNodeTestAccess::idle(*h.node); }, "backward timestamp round did not end");
+    require(h.detections.size() == 4 && h.source->delivered == 2,
+        "backward timestamp within a round was published");
 }
 
 void observationTemplates() {
@@ -937,9 +977,6 @@ void observationTemplates() {
         auto config{options({{"osd.enabled", false}, {"need_save", false}, {"recording.enabled", false}})};
         config.arguments({"--ros-args", "--params-file", std::string{OBSERVATION_REPO_ROOT} + "/parameters/" + name});
         Harness h{config};
-        require(!h.node->get_parameter("publish_prediction").as_bool()
-            && h.node->get_parameter("los.rate_filter_tau").as_double() == .12,
-            "observation template defaults differ");
         const auto camera{DroneTrackerNodeTestAccess::intrinsics(*h.node)};
         require(camera.fx == 100 && camera.fy == 110, "template implicitly rescaled explicit intrinsics");
     }
@@ -950,15 +987,18 @@ void derivedTemplatesAndIdentity() {
         auto config{omitFocals(options({{"video_source", "video0"}, {"osd.enabled", false}, {"need_save", false},
             {"mv_camera.width_px", 1920}, {"mv_camera.height_px", 1200}, {"recording.enabled", false}}))};
         config.arguments({"--ros-args", "--params-file", std::string{OBSERVATION_REPO_ROOT} + "/parameters/" + name});
-        auto source{std::make_shared<SourceTrace>()}; source->width = 1920; source->height = 1200;
-        DroneTrackerNode node{config, std::make_unique<Factory>(std::make_shared<Trace>(), source,
-            std::make_shared<ModelPaths>())};
-        const auto camera{DroneTrackerNodeTestAccess::intrinsics(node)};
-        require(std::abs(camera.fx - 4000.0 / 3) < 1e-10 && camera.px == 960 && camera.py == 600,
-            "Camera template did not derive native intrinsics");
-        const auto metadata{DroneTrackerNodeTestAccess::metadata(node)};
-        require(metadata.size() == 8 && std::stod(metadata.front().second) == camera.fx,
-            "Effective metadata lost double precision");
+        auto display{std::make_shared<DisplayTrace>()};
+        auto source{std::make_shared<SourceTrace>()};
+        source->width = 1920; source->height = 1200;
+        Harness h{config, {}, {}, {}, std::make_unique<TestDisplay>(display), source};
+        {
+            const auto camera{DroneTrackerNodeTestAccess::intrinsics(*h.node)};
+            require(std::abs(camera.fx - 4000.0 / 3) < 1e-10 && camera.px == 960 && camera.py == 600,
+                "Camera template did not derive native intrinsics");
+            const auto metadata{DroneTrackerNodeTestAccess::metadata(*h.node)};
+            require(metadata.size() == 8 && std::stod(metadata.front().second) == camera.fx,
+                "Effective metadata lost double precision");
+        }
     }
     auto video{omitFocals(options())};
     video.arguments({"--ros-args", "--params-file", std::string{OBSERVATION_REPO_ROOT}
@@ -979,27 +1019,29 @@ void derivedTemplatesAndIdentity() {
         {"mv_camera.pixel_size_um", 3.0}, {"recording.enabled", true},
         {"tracker.yolo_engine", model.string()}, {"tracker.nano_template_backbone", model.string()},
         {"tracker.nano_search_backbone", model.string()}, {"tracker.nano_head", model.string()}}))};
+    auto display{std::make_shared<DisplayTrace>()};
     auto source{std::make_shared<SourceTrace>()};
-    DroneTrackerNode node{config, std::make_unique<Factory>(std::make_shared<Trace>(), source,
-        std::make_shared<ModelPaths>())};
-    const auto &identity{source->config.camera_recording.identity};
-    require(source->config.camera_recording.preparation_error.empty(), "Recording identity preparation failed");
-    for (const auto &entry : DroneTrackerNodeTestAccess::metadata(node)) {
-        const auto line{entry.first + "=" + entry.second + "\n"};
-        const auto position{identity.find(line)};
-        require(position != std::string::npos && identity.find(entry.first + "=", position + 1) == std::string::npos,
-            "Recording effective identity key missing or duplicated");
+    Harness h{config, {}, {}, {}, std::make_unique<TestDisplay>(display), source};
+    {
+        const auto &identity{h.source->config.camera_recording.identity};
+        require(h.source->config.camera_recording.preparation_error.empty(), "Recording identity preparation failed");
+        for (const auto &entry : DroneTrackerNodeTestAccess::metadata(*h.node)) {
+            const auto line{entry.first + "=" + entry.second + "\n"};
+            const auto position{identity.find(line)};
+            require(position != std::string::npos && identity.find(entry.first + "=", position + 1) == std::string::npos,
+                "Recording effective identity key missing or duplicated");
+        }
+        require(identity.find("camera.fx=nan") == std::string::npos && h.source->starts == 0,
+            "Recording identity contains unresolved values or started capture");
     }
-    require(identity.find("camera.fx=nan") == std::string::npos && source->starts == 0,
-        "Recording identity contains unresolved values or started capture");
     std::filesystem::remove_all(directory);
 }
 
-void pairedBagAdmission() {
+void standaloneBoxAdmission() {
     const auto root{std::filesystem::temp_directory_path()
-        / ("bag-pair-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))};
+        / ("bag-box-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))};
     std::filesystem::create_directories(root);
-    for (int scenario{}; scenario < 4; ++scenario) {
+    for (int scenario{}; scenario < 5; ++scenario) {
         std::mutex mutex{};
         std::condition_variable changed{};
         bool entered{}, release{};
@@ -1008,49 +1050,57 @@ void pairedBagAdmission() {
         BagSession session{(root / std::to_string(scenario)).string(), [&](const char *operation) {
             if (std::string{operation} == "open") {
                 std::unique_lock<std::mutex> lock{mutex};
-                entered = true; changed.notify_all(); changed.wait(lock, [&] { return release; });
+                entered = true;
+                changed.notify_all();
+                if (!changed.wait_for(lock, 5s, [&] { return release; })) {
+                    throw std::runtime_error{"box admission test did not release the writer"};
+                }
             }
-            if (std::string{operation} == "write" && scenario == 3 && ++writes == 2) {
-                throw std::runtime_error("second half write failure");
+            if (std::string{operation} == "write" && scenario == 4 && ++writes == 1) {
+                throw std::runtime_error("single-box write failure");
             }
         }, [&](const BagSession::Status &result) { status = result; }};
         {
             std::unique_lock<std::mutex> lock{mutex};
-            require(changed.wait_for(lock, 2s, [&] { return entered; }), "pair admission gate");
+            require(changed.wait_for(lock, 2s, [&] { return entered; }), "box admission gate");
         }
         auto bbox{std::make_shared<vision_msgs::msg::Detection2D>()};
-        auto los{std::make_shared<geometry_msgs::msg::TwistStamped>()};
         auto imu{std::make_shared<sensor_msgs::msg::Imu>()};
         bool accepted{};
-        if (scenario == 0) {
-            for (std::size_t index{}; index < BagSession::max_messages - BagSession::reserved_messages - 1; ++index) {
-                require(session.submit(imu, "/fill_" + std::to_string(index / 32), rclcpp::Time{1}), "fill pair queue");
+        if (scenario == 0 || scenario == 1) {
+            const auto available{BagSession::max_messages - BagSession::reserved_messages
+                - (scenario == 0 ? 1U : 0U)};
+            for (std::size_t index{}; index < available; ++index) {
+                require(session.submit(imu, "/fill_" + std::to_string(index / 32), rclcpp::Time{1}), "fill queue");
             }
-            accepted = session.submitPair(bbox, los, rclcpp::Time{1});
-        } else if (scenario == 1) {
-            accepted = session.submitPair(bbox, los, rclcpp::Time{1}, BagSession::max_bytes - 1, 2);
+            accepted = session.submit(bbox, "/fpv/target_bbox", rclcpp::Time{1});
         } else if (scenario == 2) {
+            accepted = session.submit(bbox, "/fpv/target_bbox", rclcpp::Time{1}, BagSession::max_bytes - 1);
+        } else if (scenario == 3) {
             session.seal();
-            accepted = session.submitPair(bbox, los, rclcpp::Time{1});
-        } else { accepted = session.submitPair(bbox, los, rclcpp::Time{1}); }
-        require(accepted == (scenario == 3), "half pair admitted at capacity or seal");
+            accepted = session.submit(bbox, "/fpv/target_bbox", rclcpp::Time{1});
+        } else { accepted = session.submit(bbox, "/fpv/target_bbox", rclcpp::Time{1}); }
+        require(accepted == (scenario == 0 || scenario == 4),
+            "one-slot, full-queue, sealed, or ordinary admission differs");
         const auto snapshot{session.snapshot()};
-        if (scenario < 2) {
+        if (scenario == 0) {
+            require(snapshot.topics.at("/fpv/target_bbox").accepted == 1
+                && snapshot.peak_messages == BagSession::max_messages - BagSession::reserved_messages,
+                "box did not consume the final ordinary slot");
+        } else if (scenario == 1 || scenario == 2) {
             require(snapshot.topics.at("/fpv/target_bbox").attempted == 1
-                && snapshot.topics.at("/fpv/target_bbox").dropped
-                    + snapshot.topics.at("/fpv/target_bbox").oversized == 1
-                && snapshot.topics.at("/fpv/target_los").dropped
-                    + snapshot.topics.at("/fpv/target_los").oversized == 1, "pair drop counts differ");
+                && snapshot.topics.at("/fpv/target_bbox").dropped == (scenario == 1 ? 1U : 0U)
+                && snapshot.topics.at("/fpv/target_bbox").oversized == (scenario == 2 ? 1U : 0U),
+                "box capacity and oversized counters differ");
         }
         {
             std::lock_guard<std::mutex> lock{mutex}; release = true;
         }
         changed.notify_all(); session.stop();
-        require(status.phase == (scenario == 3 ? "failed" : scenario == 2 ? "complete" : "incomplete"),
-            ("pair incomplete state lost: " + status.phase + ": " + status.reason).c_str());
-        if (scenario == 3) {
-            require(status.topics.at("/fpv/target_bbox").written == 1
-                && status.topics.at("/fpv/target_los").written == 0, "partial disk write not reported");
+        require(status.phase == (scenario == 4 ? "failed" : scenario == 1 || scenario == 2 ? "incomplete" : "complete"),
+            ("box incomplete state lost: " + status.phase + ": " + status.reason).c_str());
+        if (scenario == 4) {
+            require(status.topics.at("/fpv/target_bbox").written == 0, "box write failure not reported");
         }
     }
     std::filesystem::remove_all(root);
@@ -1070,7 +1120,9 @@ void bagQueueLimits() {
             std::unique_lock<std::mutex> lock{gate};
             entered = true;
             changed.notify_all();
-            changed.wait(lock, [&] { return release; });
+            if (!changed.wait_for(lock, 5s, [&] { return release; })) {
+                throw std::runtime_error{"queue limit test did not release the writer"};
+            }
         }, [&](const BagSession::Status &status) { result = status; }};
     {
         std::unique_lock<std::mutex> lock{gate};
@@ -1295,6 +1347,166 @@ void ignoredOnAfterFiniteCleanup() {
     std::filesystem::remove_all(root);
 }
 
+// A stuck callback still owns ROS resources. Normal static teardown would race it.
+void requireThreadExit(std::future<void> &exit, std::chrono::seconds limit, const char *reason) {
+    if (exit.wait_for(limit) != std::future_status::ready) {
+        std::cerr << reason << std::endl;
+        std::_Exit(EXIT_FAILURE);
+    }
+}
+
+void checkFiniteSealOrders() {
+    for (const bool off_first : {true, false}) {
+        const auto root{std::filesystem::temp_directory_path() / ("finite-off-eof-" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()))};
+        struct RaceState {
+            std::mutex mutex{};
+            std::condition_variable changed{};
+            bool gate_entered{}, release{}, gate_timeout{}, off_received{}, off_observation_offered{};
+            bool seal_locked{};
+        };
+        auto state{std::make_shared<RaceState>()};
+        auto h = std::make_shared<Harness>(options({{"need_save", true}, {"save_path", root.string()},
+            {"visualized_result", false}}));
+        DroneTrackerNodeTestAccess::recordingHook(*h->node, [state, off_first, node = h->node.get()](const char *stage) {
+                const std::string operation{stage};
+                std::unique_lock<std::mutex> lock{state->mutex};
+                if (operation == "off_received") {
+                    // Probe from the OFF thread while the EOF worker is still inside its gate.
+                    state->seal_locked = DroneTrackerNodeTestAccess::controlBusy(*node);
+                    state->off_received = true;
+                    state->changed.notify_all();
+                } else if (operation == "off_observation_offered") {
+                    state->off_observation_offered = true;
+                    state->changed.notify_all();
+                }
+                const bool selected_gate{off_first ? operation == "before_natural_round_seal"
+                    : operation == "natural_round_seal_locked"};
+                if (selected_gate) {
+                    state->gate_entered = true;
+                    state->changed.notify_all();
+                    state->gate_timeout = !state->changed.wait_for(lock, 6s, [&] { return state->release; });
+                }
+            });
+        h->source->limit = 2;
+        h->source->fixed_timestamp = 1000000;
+        h->source->fixed_timestamp_step = 10000;
+        h->trace->target = true;
+        auto off_complete{std::make_shared<std::promise<void>>()};
+        auto off_finished{off_complete->get_future()};
+        std::thread stopped{};
+        struct Cleanup {
+            std::function<void()> action{};
+            ~Cleanup() { action(); }
+        } cleanup{[&] {
+            {
+                std::lock_guard<std::mutex> lock{state->mutex};
+                state->release = true;
+            }
+            state->changed.notify_all();
+            if (stopped.joinable()) {
+                requireThreadExit(off_finished, 4s, "racing OFF stalled during cleanup");
+                stopped.join();
+            }
+        }};
+        h->node->run();
+        {
+            std::unique_lock<std::mutex> lock{state->mutex};
+            require(state->changed.wait_for(lock, 2s, [&] { return state->gate_entered; }),
+                "finite worker did not reach the natural-seal gate");
+        }
+        stopped = std::thread{[h, off_complete] {
+            try {
+                h->trigger("OFF");
+                off_complete->set_value_at_thread_exit();
+            } catch (...) {
+                off_complete->set_exception_at_thread_exit(std::current_exception());
+            }
+        }};
+        {
+            std::unique_lock<std::mutex> lock{state->mutex};
+            require(state->changed.wait_for(lock, 2s, [&] { return state->off_received; }),
+                "racing OFF was not received");
+            if (off_first) {
+                require(state->changed.wait_for(lock, 2s, [&] { return state->off_observation_offered; }),
+                    "OFF did not offer its final box before natural EOF sealing");
+            } else {
+                require(state->seal_locked && !state->off_observation_offered,
+                    "OFF crossed the locked natural-seal boundary");
+            }
+            state->release = true;
+        }
+        state->changed.notify_all();
+        requireThreadExit(off_finished, 4s, "OFF and natural EOF deadlocked during sealing");
+        stopped.join();
+        off_finished.get();
+        h->until([&] { return DroneTrackerNodeTestAccess::idle(*h->node); }, "finite OFF/EOF cleanup did not finish");
+        const std::size_t expected{off_first ? 3U : 2U};
+        h->until([&] { return h->detections.size() >= expected; }, "missing live finite-round boxes");
+        require(!state->gate_timeout && state->off_observation_offered == off_first,
+            "OFF control offer occurred on the wrong side of EOF sealing");
+        const auto status{DroneTrackerNodeTestAccess::bagStatus(*h->node)};
+        require(status.phase == "complete"
+            && status.end_reason == (off_first ? "user_off" : "eof"),
+            "OFF/EOF seal order or completion evidence differs");
+
+        std::size_t sessions{}, boxes{}, off_count{};
+        vision_msgs::msg::Detection2D last_box{};
+        std::int64_t last_stamp{}, off_stamp{};
+        for (const auto &directory : std::filesystem::directory_iterator{root}) {
+            ++sessions;
+            rosbag2_cpp::Reader reader{};
+            reader.open(directory.path().string());
+            while (reader.has_next()) {
+                const auto item{reader.read_next()};
+                if (item->topic_name == "/fpv/target_bbox") {
+                    require(boxes < expected && decodeBag<vision_msgs::msg::Detection2D>(*item) == h->detections.at(boxes),
+                        "finite round stored a different box from the live publisher");
+                    if (boxes < 2) {
+                        require(item->time_stamp == 1000000000 + static_cast<std::int64_t>(boxes) * 10000000,
+                            "missing or reordered frame before finite seal");
+                    }
+                    ++boxes;
+                    if (item->time_stamp >= last_stamp) {
+                        last_stamp = item->time_stamp;
+                        last_box = decodeBag<vision_msgs::msg::Detection2D>(*item);
+                    }
+                } else if (item->topic_name == "/fpv/tracker_trigger") {
+                    const auto trigger{decodeBag<std_msgs::msg::Header>(*item)};
+                    if (trigger.frame_id == "OFF") { ++off_count; off_stamp = item->time_stamp; }
+                }
+            }
+        }
+        require(sessions == 1 && boxes == expected && boxes == h->detections.size()
+            && off_count == (off_first ? 1U : 0U),
+            "OFF/EOF race changed live versus recorded box counts");
+        if (off_first) {
+            require(off_stamp > 0 && last_box.header.frame_id.empty() && last_box.id.empty()
+                && rclcpp::Time{last_box.header.stamp}.nanoseconds() == last_stamp
+                && last_stamp >= off_stamp,
+                "OFF-first bag did not retain the final invalid control box");
+        }
+        std::filesystem::remove_all(root);
+    }
+}
+
+void offVsFiniteEof() {
+    // Bound fixture teardown too, including shutdown if the worker never reaches its first gate.
+    std::promise<void> result{};
+    auto finished{result.get_future()};
+    std::thread race{[completion = std::move(result)]() mutable {
+        try {
+            checkFiniteSealOrders();
+            completion.set_value_at_thread_exit();
+        } catch (...) {
+            completion.set_exception_at_thread_exit(std::current_exception());
+        }
+    }};
+    requireThreadExit(finished, 30s, "finite seal test or teardown stalled");
+    race.join();
+    finished.get();
+}
+
 void recordingSessions() {
     const auto root{std::filesystem::temp_directory_path()
         / ("ros-video-bags-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))};
@@ -1335,12 +1547,10 @@ void recordingSessions() {
         statuses.push_back(DroneTrackerNodeTestAccess::bagStatus(*h.node));
         sending = false;
         publisher.join();
-        const auto rotation{DroneTrackerNodeTestAccess::rotation(*h.node)};
-        require(std::abs(rotation(0, 1) + 1.0) < 1e-9 && std::abs(rotation(1, 0) - 1.0) < 1e-9,
-            "gimbal orientation mapping changed");
     }
     int bags{};
     std::map<std::string, std::uint64_t> read_counts{};
+    std::vector<vision_msgs::msg::Detection2D> recorded_boxes{};
     for (const auto &entry : std::filesystem::directory_iterator(root)) {
         rosbag2_cpp::Reader reader{};
         reader.open(entry.path().string());
@@ -1359,11 +1569,11 @@ void recordingSessions() {
                     "bag odometry timestamp changed");
             } else if (item->topic_name == "/fpv/target_bbox") {
                 const auto message{decodeBag<vision_msgs::msg::Detection2D>(*item)};
-                require(rclcpp::Time{message.header.stamp}.nanoseconds() == item->time_stamp
-                    && std::isfinite(message.bbox.size_x), "bag detection payload or timestamp changed");
-            } else if (item->topic_name == "/fpv/target_los") {
-                const auto message{decodeBag<geometry_msgs::msg::TwistStamped>(*item)};
-                require(rclcpp::Time{message.header.stamp}.nanoseconds() == item->time_stamp, "LOS bag timestamp");
+                require((rclcpp::Time{message.header.stamp}.nanoseconds() == item->time_stamp
+                    && std::isfinite(message.bbox.size_x)
+                    && (message.id.empty() || message.id == "reanchored")),
+                    "bag detection payload or timestamp changed");
+                recorded_boxes.push_back(message);
             } else if (item->topic_name == "/mavros/imu/data") {
                 const auto message{decodeBag<sensor_msgs::msg::Imu>(*item)};
                 require(rclcpp::Time{message.header.stamp}.nanoseconds() == item->time_stamp
@@ -1378,12 +1588,15 @@ void recordingSessions() {
         require(std::any_of(metadata.begin(), metadata.end(), [](const auto &topic) {
             return topic.name == "/fpv/tracker_image";
         }), "published eligible image missing from bag");
-        for (const auto *topic : {"/fpv/gimbal", "/fpv/odom", "/fpv/target_bbox", "/fpv/target_los", "/mavros/imu/data"}) {
+        for (const auto *topic : {"/fpv/gimbal", "/fpv/odom", "/fpv/target_bbox", "/mavros/imu/data"}) {
             require(std::find(topics.begin(), topics.end(), topic) != topics.end(), "closed bag missing topic");
             require(std::any_of(metadata.begin(), metadata.end(), [topic](const auto &value) {
                 return value.name == topic && !value.type.empty();
             }), "closed bag missing typed topic metadata");
         }
+        require(std::none_of(metadata.begin(), metadata.end(), [](const auto &topic) {
+            return topic.name == "/fpv/target_los";
+        }), "closed bag retained removed LOS metadata");
         ++bags;
     }
     require(bags == 2, "incorrect recording rounds");
@@ -1397,6 +1610,29 @@ void recordingSessions() {
         }
     }
     require(accepted == read_counts, "bag contents disagree with accepted message counts");
+    require(accepted["/fpv/target_bbox"] == h.detections.size(),
+        "bag box count did not match live publications");
+    require(recorded_boxes.size() == h.detections.size(), "readback changed the live box count");
+    const auto same_box{[](const vision_msgs::msg::Detection2D &left,
+                          const vision_msgs::msg::Detection2D &right) {
+        return left.header.stamp == right.header.stamp && left.header.frame_id == right.header.frame_id
+            && left.id == right.id && left.bbox.center.position.x == right.bbox.center.position.x
+            && left.bbox.center.position.y == right.bbox.center.position.y
+            && left.bbox.center.theta == right.bbox.center.theta && left.bbox.size_x == right.bbox.size_x
+            && left.bbox.size_y == right.bbox.size_y && left.results.empty() && right.results.empty();
+    }};
+    std::vector<bool> matched(h.detections.size(), false);
+    for (const auto &recorded : recorded_boxes) {
+        bool unique_match{};
+        for (std::size_t index{}; index < h.detections.size(); ++index) {
+            if (!matched[index] && same_box(recorded, h.detections[index])) {
+                matched[index] = true;
+                unique_match = true;
+                break;
+            }
+        }
+        require(unique_match, "stored box has no distinct matching live publication");
+    }
     builtin_interfaces::msg::Time fixed{};
     fixed.sec = 123;
     h.node->run(fixed); h.pump(50ms); h.node->stop();
@@ -1448,7 +1684,8 @@ void diagnosticBoundaries() {
         for (std::uint64_t index{}; index < ring.write.load(); ++index) {
             const auto &value{ring.events[index % diagnostics::NORMAL_CAPACITY]};
             early = early || (value.type == diagnostics::Type::UpdateEnd && value.reason == diagnostics::Reason::RepeatedTime);
-            skipped = skipped || value.type == diagnostics::Type::PublishSkipped;
+            skipped = skipped || (value.type == diagnostics::Type::ObservationSuppressed
+                && value.reason == diagnostics::Reason::RepeatedTime);
             published = published || (value.type == diagnostics::Type::PublishEnd && (value.flags & diagnostics::Complete));
         }
         require(early && skipped && published, "节点未消费/发布边界证据缺失");
@@ -1787,8 +2024,7 @@ void offDuringSessionOpening() {
     h.node->shutdown();
     std::size_t sessions{}, on{}, off{};
     vision_msgs::msg::Detection2D final_bbox{};
-    geometry_msgs::msg::TwistStamped final_los{};
-    std::int64_t bbox_time{}, los_time{}, off_time{};
+    std::int64_t bbox_time{}, off_time{};
     for (const auto &directory : std::filesystem::directory_iterator{root}) {
         ++sessions;
         rosbag2_cpp::Reader reader{};
@@ -1807,16 +2043,14 @@ void offDuringSessionOpening() {
                     bbox_time = item->time_stamp;
                     final_bbox = decodeBag<vision_msgs::msg::Detection2D>(*item);
                 }
-            } else if (item->topic_name == "/fpv/target_los" && item->time_stamp >= los_time) {
-                los_time = item->time_stamp;
-                final_los = decodeBag<geometry_msgs::msg::TwistStamped>(*item);
             }
         }
     }
-    require(sessions == 1 && on == 1 && off == 1 && bbox_time > 0 && bbox_time == los_time
-        && bbox_time >= off_time && final_bbox.header.stamp == final_los.header.stamp
-        && final_bbox.header.frame_id.empty() && final_los.header.frame_id.empty(),
-        "session-opening race lost authoritative triggers or final pair");
+    require(sessions == 1 && on == 1 && off == 1 && bbox_time > 0
+        && bbox_time >= off_time
+        && rclcpp::Time{final_bbox.header.stamp}.nanoseconds() == bbox_time
+        && final_bbox.header.frame_id.empty() && final_bbox.id.empty(),
+        "session-opening race lost authoritative triggers or final box");
     std::filesystem::remove_all(root);
 }
 
@@ -1950,8 +2184,8 @@ void continuousBlockedNanoAndTelemetry() {
     const auto bag{DroneTrackerNodeTestAccess::bagStatus(*h.node)};
     require(bag.phase == "complete" && bag.end_reason == "user_off"
         && bag.topics.at("/fpv/tracker_trigger").written == 3
-        && bag.topics.at("/fpv/target_bbox").written == bag.topics.at("/fpv/target_los").written,
-        "blocked inference lost OFF, mission events, or paired observations");
+        && bag.topics.at("/fpv/target_bbox").written >= 1,
+        "blocked inference lost OFF, mission events, or the control box");
     h.pump(80ms);
     require(h.detections.size() == output_count, "Late Nano result published after OFF");
     h.trace->throw_frame = true;
@@ -2064,15 +2298,17 @@ int main(int argc, char **argv) {
         calibrationConfiguration();
         configuration();
         observationEndpoints();
+        imageOnlyPrediction();
         repeatedObservationKeepsImageAndState();
         observationTemplates();
         derivedTemplatesAndIdentity();
-        pairedBagAdmission();
+        standaloneBoxAdmission();
         osdCompatibility();
         messagesAndRestart();
         cleanupAndFailures();
         recordingSessions();
         ignoredOnAfterFiniteCleanup();
+        offVsFiniteEof();
         bagQueueLimits();
         bagWithoutImagesAndDualRecording();
         realVideo();

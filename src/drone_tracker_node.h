@@ -30,7 +30,9 @@
 #endif
 
 #include "hybrid_tracker.h"
+#ifndef DRONE_TRACKER_RK3576
 #include "rotation_history.h"
+#endif
 #include "platform/camera_recording.h"
 #include "platform/platform_factory.h"
 #include "platform/cpu_affinity.h"
@@ -153,8 +155,6 @@ private:
 #ifdef DRONE_TRACKER_RK3576
         try { recording::declareParameters(*this); }
         catch (const std::exception &error) { bag_config_error_ = error.what(); }
-        declare_parameter<bool>("publish_prediction", false);
-        declare_parameter<double>("los.rate_filter_tau", 0.12);
         this->declare_parameter<std::string>("tracker.yolo_engine", "");
         this->declare_parameter<std::string>("tracker.nano_backbone", "");
         this->declare_parameter<std::string>("tracker.nano_head", "");
@@ -190,9 +190,7 @@ private:
         this->declare_parameter<double>("tracker.dcf_psr_thresh", 5.0);
         this->declare_parameter<double>("tracker.dcf_max_div_factor", 0.5);
         this->declare_parameter<double>("tracker.kf_r_pos", 4.0);
-        this->declare_parameter<double>("tracker.kf_r_size", 4.0);
         this->declare_parameter<double>("tracker.kf_q_a", 5e4);
-        this->declare_parameter<double>("tracker.kf_q_size", 1e3);
 
 #ifdef DRONE_TRACKER_RK3576
         this->declare_parameter<std::string>("mv_camera.capture_mode", "");
@@ -283,7 +281,7 @@ private:
 #endif
     enum class RunState { Idle, Starting, Running, Stopping };
     std::atomic<RunState> run_state_{RunState::Idle};
-    mutable std::mutex control_mutex_{}; // 仅控制侧持有；worker 收尾不需要此锁。
+    mutable std::mutex control_mutex_{}; // Serializes control, publication admission, and worker-exit sealing.
     std::mutex bag_mutex_{};
 #ifdef DRONE_TRACKER_RK3576
     std::mutex bag_status_mutex_{};
@@ -299,7 +297,9 @@ private:
     std::function<std::thread(std::function<void()>)> launcher_{};
     rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr parameter_guard_{};
 
+#ifndef DRONE_TRACKER_RK3576
     void imu_callback(const sensor_msgs::msg::Imu::SharedPtr msg);
+#endif
     void odom_callback(const nav_msgs::msg::Odometry::SharedPtr msg);
 
     rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr gimbal_sub_;
@@ -311,14 +311,13 @@ private:
     rclcpp::Publisher<std_msgs::msg::Int8>::SharedPtr tracker_state_pub_;
 
 #ifdef DRONE_TRACKER_RK3576
-    // Accessed only under control_mutex_; pose history has its own copy boundary.
+    // Accessed only under control_mutex_.
     std::unique_ptr<TargetObservationBuilder> observation_builder_{};
-    bool publish_prediction_{}, observation_active_{}, off_notified_{};
-    std::uint64_t observation_sequence_{}, observation_generation_{};
-    void publishObservations(const cv::Rect2d *box, std::int64_t stamp_ns,
-        const cv::Matx33d *rotation, bool reset_los, diagnostics::Event event, bool control);
+    bool observation_active_{}, off_notified_{};
+    std::uint64_t observation_sequence_{};
+    void publishObservations(const cv::Rect2d *box, std::int64_t stamp_ns, bool reanchored,
+        diagnostics::Event event, bool control);
     void notifyObservationOff();
-    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr los_pub_{};
     void reportBagStatus(const BagSession::Status &status);
     std::unique_ptr<recording::RecordingManager> recording_manager_{};
     std::string bag_config_error_{};
@@ -340,10 +339,11 @@ private:
 
     CameraIntrinsics cam_intrinsics_;
 
-    // 云台旋转历史：(ts, R_cam)，为跟踪器 KF 提供帧时刻/当前时刻的相机旋转。
-    // 订阅回调在触发 ON 之前就持续积累，保证启动时历史已就绪。
+#ifndef DRONE_TRACKER_RK3576
+    // Jetson retains its existing gimbal input history.
     RotationHistory gimbal_history_;
     mutable std::mutex gimbal_mtx_;
+#endif
 
     std::atomic<std::uint64_t> round_number_{0};
     std::thread worker_thread_;

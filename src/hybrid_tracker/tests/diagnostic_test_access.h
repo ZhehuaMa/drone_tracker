@@ -10,6 +10,9 @@ struct HybridTrackerDiagnosticTestAccess {
     static void afterSnapshot();
     static void jump(HybridTracker &tracker, int counter, float position, float size);
     static void prime(HybridTracker &tracker, const FrameRef &frame, int lost = 0, int watchdog = 0);
+    static bool acceptedMotion(HybridTracker &tracker, const FrameRef &frame, const cv::Rect2f &box);
+    static bool hasPrediction(const HybridTracker &tracker);
+    static cv::Rect2f bufferedTrackerBox(HybridTracker &tracker);
     static void result(HybridTracker &tracker, YoloResult result);
     static std::array<int, 3> counters(const HybridTracker &tracker);
     static void skipSubmission(HybridTracker &tracker);

@@ -10,7 +10,6 @@
 #include "yolo_detector.h"
 #include "nano_tracker.h"
 #include "dcf_tracker.h"
-#include "rotation_kf.h"
 #ifdef DRONE_TRACKER_DIAGNOSTIC_TESTING
 #include "tests/diagnostic_test_access.h"
 #endif
@@ -33,7 +32,7 @@ struct UpdateDiagnostic {
         const auto &box{output.display_box};
         value.box = {static_cast<float>(box.cx - box.width / 2.0), static_cast<float>(box.cy - box.height / 2.0),
             static_cast<float>(box.width), static_cast<float>(box.height)};
-        const auto &other{output.realtime_box};
+        const auto &other{output.prediction_box};
         value.other_box = {static_cast<float>(other.cx - other.width / 2.0), static_cast<float>(other.cy - other.height / 2.0),
             static_cast<float>(other.width), static_cast<float>(other.height)};
         if (box.is_valid) { value.flags |= diagnostics::BoxValid; }
@@ -45,9 +44,8 @@ struct UpdateDiagnostic {
 /**
  * @brief airsim_tracker_node.process_frame_callback 的移植。
  *
- * 每帧流程：时间戳单调性检查 -> KF 预测(只读) -> 补帧缓存 ->
- * 检测/跟踪分支（跳变抑制 + YOLO 再检测仲裁）-> KF 校正/重置 ->
- * predict_only(now) 实时外推 -> 返回结果。
+ * Each update checks timestamp monotonicity, predicts at capture time, buffers
+ * source evidence, arbitrates candidate measurements, and returns a frame-time box.
  */
 class HybridTrackerImp : public HybridTracker
 {
@@ -71,7 +69,7 @@ public:
     virtual float lastNanoScore() const override { return m_tracker ? m_tracker->lastScore() : -1.0f; }
 
 private:
-    /** @brief 补帧缓存条目：帧号 + 帧 + 当时的跟踪框/KF 预测框 */
+    /** @brief Source frame plus value-only boxes used by delayed detector arbitration. */
     struct BufferedFrame
     {
         uint64_t frame_id = 0;
@@ -79,11 +77,11 @@ private:
         FrameRef frame;
         cv::Rect2f tracker_box;
         bool has_tracker_box = false;
-        cv::Rect2f kf_pred_box;
-        bool has_kf_pred = false;
+        cv::Rect2f prediction_box;
+        bool has_prediction = false;
     };
 
-    /** @brief 用历史帧初始化跟踪器并对后续帧前向追踪以追平进度 */
+    /** @brief Re-anchor on a source frame and replay successful catch-up updates in order. */
     bool catchupTracker(const BufferedFrame& hist,
                         const std::vector<FrameRef>& catchup_frames,
                         const cv::Rect2f& yolo_box, std::uint64_t request_id);
@@ -115,11 +113,16 @@ private:
             valid && r.width > 0 && r.height > 0};
     }
 
+    static cv::Rect2f centerToTopLeft(const cv::Point2f& center, const cv::Size2f& size)
+    {
+        return {center.x - size.width / 2.0f, center.y - size.height / 2.0f,
+                size.width, size.height};
+    }
+
     void clearBoxes()
     {
         m_has_display_box = false;
         m_has_previous_box = false;
-        m_has_raw_tracker_box = false;
     }
 
     // --- 设置 ---
@@ -134,8 +137,6 @@ private:
     bool m_has_display_box = false;
     cv::Rect2f m_previous_box;
     bool m_has_previous_box = false;
-    cv::Rect2f m_raw_tracker_box;      // 原始 float 跟踪结果，喂 KF 避免整数量化噪声
-    bool m_has_raw_tracker_box = false;
     std::string m_display_info = "Detecting...";
     cv::Scalar m_display_color = cv::Scalar(0, 255, 255); // 黄色 (BGR)
     int m_frame_count = 0;
@@ -156,7 +157,9 @@ private:
     // --- 组件 ---
     std::unique_ptr<YoloV8Detector> m_detector;
     std::unique_ptr<NanoDcfTracker> m_tracker;
-    std::unique_ptr<RotationKalmanFilter> m_kf;
+    CenterKalmanFilter m_center_filter;
+    cv::Size2f m_accepted_size{};
+    bool m_has_accepted_size{false};
 };
 
 std::shared_ptr<HybridTracker> HybridTracker::CreateInstance(
@@ -167,7 +170,8 @@ std::shared_ptr<HybridTracker> HybridTracker::CreateInstance(
 
 HybridTrackerImp::HybridTrackerImp(
     const TrackerSettings& settings, TrackerComponents components, DetectionThreadLauncher launcher)
-    : m_settings(settings), m_components(std::move(components)), m_launcher(std::move(launcher))
+    : m_settings(settings), m_components(std::move(components)), m_launcher(std::move(launcher)),
+      m_center_filter(CenterKalmanFilter::Params{settings.kf_r_pos, settings.kf_q_a})
 {
 }
 
@@ -198,9 +202,6 @@ bool HybridTrackerImp::init()
         tracker_params.enable_dcf = m_settings.enable_dcf;
         tracker_params.dcf = m_settings.dcf;
         tracker_params.max_div_factor = m_settings.dcf_max_div_factor;
-        // enable_dcf=false 时的中心平滑 KF 噪声（与主管线 KF 共用调参入口）
-        tracker_params.center_kf.r_pos = m_settings.kf_r_pos;
-        tracker_params.center_kf.q_a = m_settings.kf_q_a;
         m_tracker = std::make_unique<NanoDcfTracker>(tracker_params,
             std::make_unique<NanoTracker>(
                 std::move(m_components.nano),
@@ -217,7 +218,9 @@ bool HybridTrackerImp::init()
         if (m_detector) { m_detector->stop(); }
         m_detector.reset();
         m_tracker.reset();
-        m_kf.reset();
+        m_center_filter.reset();
+        m_accepted_size = {};
+        m_has_accepted_size = false;
         m_components = {};
         return false;
     }
@@ -228,20 +231,11 @@ void HybridTrackerImp::reset()
     if (!m_detector || !m_tracker)
         return;
 
-    RotationKalmanFilter::Params kf_params;
-    kf_params.fx = m_settings.kf_fx;
-    kf_params.fy = m_settings.kf_fy;
-    kf_params.cx0 = m_settings.kf_cx0;
-    kf_params.cy0 = m_settings.kf_cy0;
-    kf_params.r_pos = m_settings.kf_r_pos;
-    kf_params.r_size = m_settings.kf_r_size;
-    kf_params.q_a = m_settings.kf_q_a;
-    kf_params.q_size = m_settings.kf_q_size;
-    kf_params.history_len = m_settings.kf_history_len;
-    m_kf = std::make_unique<RotationKalmanFilter>(kf_params);
-
     // 只清空跟踪状态，TRT 引擎保留（Python can_reuse_nanotrack 的等价物）
     m_tracker->reset();
+    m_center_filter.reset();
+    m_accepted_size = {};
+    m_has_accepted_size = false;
 
     m_tracker_initialized = false;
     clearBoxes();
@@ -264,6 +258,13 @@ bool HybridTrackerImp::catchupTracker(const BufferedFrame& hist,
                                        const std::vector<FrameRef>& catchup_frames,
                                        const cv::Rect2f& yolo_box, std::uint64_t request_id)
 {
+    CenterKalmanFilter recovery{m_center_filter};
+    recovery.reset();
+    const cv::Point2f source_center(yolo_box.x + yolo_box.width / 2.0f,
+                                    yolo_box.y + yolo_box.height / 2.0f);
+    recovery.initialize(source_center, static_cast<int64_t>(hist.frame->timestampUs()));
+    cv::Size2f accepted_size(yolo_box.width, yolo_box.height);
+
     auto initialization{diagnostics::event(diagnostics::Type::InitializeStart)};
     initialization.frame = hist.frame->diagnosticIdentity(); initialization.source_tracker_frame_id = hist.frame_id;
     initialization.source_update_id = hist.update_id; initialization.box = diagnosticBox(yolo_box);
@@ -292,6 +293,8 @@ bool HybridTrackerImp::catchupTracker(const BufferedFrame& hist,
     m_has_display_box = true;
     m_previous_box = m_display_box;
     m_has_previous_box = true;
+    m_accepted_size = accepted_size;
+    m_has_accepted_size = true;
 
     std::uint32_t successful{};
     for (const auto& f : catchup_frames)
@@ -311,6 +314,10 @@ bool HybridTrackerImp::catchupTracker(const BufferedFrame& hist,
         {
             m_display_box = toIntRect(t_box);
             m_previous_box = m_display_box;
+            const cv::Point2f center(t_box.x + t_box.width / 2.0f,
+                                      t_box.y + t_box.height / 2.0f);
+            recovery.update(center, static_cast<int64_t>(f->timestampUs()));
+            accepted_size = cv::Size2f(t_box.width, t_box.height);
         }
     }
     auto summary{diagnostics::event(diagnostics::Type::CatchupEnd)};
@@ -318,6 +325,9 @@ bool HybridTrackerImp::catchupTracker(const BufferedFrame& hist,
     summary.counts[0] = static_cast<std::uint32_t>(catchup_frames.size()); summary.counts[1] = successful;
     summary.counts[2] = summary.counts[0] - successful; summary.flags |= diagnostics::Complete;
     diagnostics::emit(summary);
+    m_center_filter = recovery;
+    m_accepted_size = accepted_size;
+    m_has_accepted_size = true;
     return true;
 }
 
@@ -338,7 +348,7 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
     out.info = m_display_info;
     out.color = (uint32_t(m_display_color[2]) << 16) | (uint32_t(m_display_color[1]) << 8) | uint32_t(m_display_color[0]);
 
-    if (!m_detector || !m_tracker || !m_kf || !ctx.frame) {
+    if (!m_detector || !m_tracker || !ctx.frame) {
         observation.reason = diagnostics::Reason::InvalidInput;
         return out;
     }
@@ -356,7 +366,8 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
     // 防止重复帧或时间倒退导致卡尔曼滤波协方差坍缩
     if (frame_timestamp_us <= m_last_timestamp_us) {
         observation.reason = diagnostics::Reason::RepeatedTime;
-        return out; // consumed = false，静默丢弃
+        out.consumed = true;
+        return out; // The observation is suppressed, but image and state remain live.
     }
     m_last_timestamp_us = frame_timestamp_us;
 
@@ -368,14 +379,15 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
     const int frame_w = ctx.frame->width();
     const int frame_h = ctx.frame->height();
 
-    // 提前获取卡尔曼滤波的预测框，用于本帧的跳变检测和 ROI 生成。
-    // 注意：KF 预测是 (cx, cy, w, h) 中心格式，而下游 calculateROI/isBoxJump
-    // 按左上角格式解析——与 Python 参考实现保持逐行为一致（其语义如此）。
-    cv::Vec4d kf_pred;
-    const bool has_kf_pred = m_kf->predictOnly(frame_timestamp_us, ctx.R_cam_at_frame, kf_pred);
-    cv::Rect2f kf_pred_box;
-    if (has_kf_pred)
-        kf_pred_box = cv::Rect2f(kf_pred[0], kf_pred[1], kf_pred[2], kf_pred[3]);
+    // Predict at capture time before generating the candidate measurement.
+    // The conversion happens here so search, delayed comparisons, and output all
+    // use top-left rectangle coordinates.
+    const bool has_prediction{m_center_filter.initialized() && m_has_accepted_size};
+    cv::Rect2f prediction_box;
+    if (has_prediction) {
+        const cv::Point2f predicted_center{m_center_filter.predictOnly(frame_timestamp_us)};
+        prediction_box = centerToTopLeft(predicted_center, m_accepted_size);
+    }
 
     // 维护缓存队列（保存最新 frame_buffer_size 帧）
     BufferedFrame buffered;
@@ -383,8 +395,8 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
     buffered.update_id = diagnostics::current_update;
     buffered.frame = ctx.frame;
     buffered.has_tracker_box = false;
-    buffered.kf_pred_box = kf_pred_box;
-    buffered.has_kf_pred = has_kf_pred;
+    buffered.prediction_box = prediction_box;
+    buffered.has_prediction = has_prediction;
     m_frame_buffer.push_back(buffered);
     auto added{diagnostics::event(diagnostics::Type::HistoryAdd)};
     added.frame = ctx.frame->diagnosticIdentity(); diagnostics::emit(added);
@@ -402,10 +414,13 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
     source.update_id = m_update_counter;
     source.capture_time_us = ctx.frame->timestampUs();
     source.width = frame_w; source.height = frame_h;
-    source.prediction_box = kf_pred_box; source.prediction_valid = has_kf_pred;
+    source.prediction_box = prediction_box; source.prediction_valid = has_prediction;
 
-    bool measurement_updated = false;
-    bool kf_needs_reset = false;
+    bool candidate_accepted = false;
+    CenterKalmanFilter candidate_filter{m_center_filter};
+    cv::Size2f candidate_size{};
+    bool has_candidate = false;
+    cv::Rect2f candidate_box{};
 
     // ------------------------------------------------------------------
     // 分支 1：跟踪器未初始化 -> 检测（ROI(KF预测) -> 全图 -> 切片 由 worker 完成）
@@ -426,11 +441,11 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
 
         {
             cv::Rect roi;
-            if (has_kf_pred)
+            if (has_prediction)
             {
                 // 即使追踪器未初始化，如果有 KF 预测，也可以用作 ROI！
                 const auto [in_w, in_h] = m_detector->getInputSize();
-                roi = calculateROI(kf_pred_box, frame_w, frame_h,
+                roi = calculateROI(prediction_box, frame_w, frame_h,
                                    m_settings.roi_scale_factor * 1.5f, cv::Size(in_w / 2, in_h / 2));
             }
             m_detector->request(ctx.frame, current_frame_id, roi, source);
@@ -479,7 +494,7 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
                     m_yolo_lost = 0;
                     m_init_fail_streak = 0;
                     m_tracker_initialized = true;
-                    kf_needs_reset = true;
+                    out.reanchored = true;
                     m_state = TrackerState::TargetFound;
                     m_display_info = "Target Found";
                     m_display_color = cv::Scalar(0, 255, 255);
@@ -489,13 +504,14 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
                 }
                 else
                 {
-                    // 初始化失败保护：连续失败多半因为 KF 预测漂移导致 ROI
-                    // 停在错误区域——重置 KF，让检测回到全图/切片级联
+                    // Repeated failed recovery must not expose partial state.
                     if (++m_init_fail_streak >= 10)
                     {
                         std::cout << "Tracker init failed " << m_init_fail_streak
-                                  << " times in a row, resetting KF and detection ROI" << std::endl;
-                        m_kf->reset();
+                                  << " times in a row, resetting prediction and detection ROI" << std::endl;
+                        m_center_filter.reset();
+                        m_accepted_size = {};
+                        m_has_accepted_size = false;
                         m_init_fail_streak = 0;
                     }
                 }
@@ -513,17 +529,41 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
 
         if (ok)
         {
-            const cv::Rect2f tracker_box_i = toIntRect(tracker_box);
+            candidate_size = cv::Size2f(tracker_box.width, tracker_box.height);
+            const cv::Point2f measurement_center(tracker_box.x + tracker_box.width / 2.0f,
+                                                 tracker_box.y + tracker_box.height / 2.0f);
+            cv::Point2f filtered_center{measurement_center};
+            if (!candidate_filter.initialized()) {
+                candidate_filter.initialize(measurement_center, frame_timestamp_us);
+            } else if (!m_settings.enable_dcf) {
+                const cv::Point2f provisional_prediction{candidate_filter.predictOnly(frame_timestamp_us)};
+                const double divergence{std::hypot(provisional_prediction.x - measurement_center.x,
+                    provisional_prediction.y - measurement_center.y)};
+                const double max_divergence{m_settings.dcf_max_div_factor
+                    * ((candidate_size.width + candidate_size.height) / 2.0)};
+                if (divergence > max_divergence) {
+                    candidate_filter.initialize(measurement_center, frame_timestamp_us);
+                } else {
+                    filtered_center = candidate_filter.update(measurement_center, frame_timestamp_us);
+                }
+            } else {
+                // DCF/NanoTrack fusion remains the display candidate. The live
+                // center filter still learns the fused measurement for prediction.
+                candidate_filter.update(measurement_center, frame_timestamp_us);
+            }
+            candidate_box = centerToTopLeft(filtered_center, candidate_size);
+            has_candidate = true;
+            const cv::Rect2f tracker_box_i = toIntRect(candidate_box);
 
             // 跳变检测：跟踪框需同时偏离 KF 预测位置与上一帧位置才判定失效
             bool jump_from_kf = true;
-            if (has_kf_pred)
-                jump_from_kf = isBoxJump(kf_pred_box, tracker_box_i,
+            if (has_prediction)
+                jump_from_kf = isBoxJump(prediction_box, candidate_box,
                                          m_settings.max_position_jump, m_settings.max_size_jump_ratio);
 
             bool jump_from_prev = true;
             if (m_has_previous_box)
-                jump_from_prev = isBoxJump(m_previous_box, tracker_box_i,
+                jump_from_prev = isBoxJump(m_previous_box, candidate_box,
                                            m_settings.max_position_jump, m_settings.max_size_jump_ratio);
 
             auto jump{diagnostics::event(diagnostics::Type::Decision)};
@@ -541,10 +581,10 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
             jump.values[2] = jump_from_prev;
             auto basis{diagnostics::event(diagnostics::Type::JumpComparison)};
             basis.values[0] = 1; // NanoTrack 与 KF 比较。
-            basis.box = diagnosticBox(kf_pred_box);
-            basis.other_box = diagnosticBox(tracker_box_i);
+            basis.box = diagnosticBox(prediction_box);
+            basis.other_box = diagnosticBox(candidate_box);
             basis.flags |= diagnostics::OtherBoxValid;
-            if (has_kf_pred) { basis.flags |= diagnostics::BoxValid; }
+            if (has_prediction) { basis.flags |= diagnostics::BoxValid; }
             basis.counts[0] = jump_from_kf;
             basis.score = m_settings.max_position_jump;
             basis.threshold = m_settings.max_size_jump_ratio;
@@ -558,7 +598,8 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
                           << ", " << tracker_box_i.width << ", " << tracker_box_i.height
                           << "] (counter=" << m_jump_counter << ")" << std::endl;
 
-                // 连续多次跳变才重置，否则本帧不喂 KF、保持旧显示框
+                // A rejected candidate is discarded; the next prediction uses
+                // the preceding accepted state.
                 if (m_jump_counter >= m_settings.jump_tolerance)
                 {
                     std::cout << "Persistent jump, re-initializing tracker..." << std::endl;
@@ -572,21 +613,21 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
                     // 提前返回：本帧不发布（Python 的 return True 早退）
                     return out;
                 }
-                m_display_info = "KF Predict (Jump)";
+                m_display_info = "Prediction (Jump)";
                 m_display_color = cv::Scalar(0, 165, 255); // 橙色
                 // measurement_updated 保持 false
             }
             else
             {
                 m_jump_counter = 0;
+                m_center_filter = candidate_filter;
+                m_accepted_size = candidate_size;
+                m_has_accepted_size = true;
                 m_display_box = tracker_box_i;
                 m_has_display_box = true;
                 m_previous_box = tracker_box_i;
                 m_has_previous_box = true;
-                // 保存原始 float 的追踪结果，避免整数截断引入量化噪声
-                m_raw_tracker_box = tracker_box;
-                m_has_raw_tracker_box = true;
-                measurement_updated = true;
+                candidate_accepted = true;
                 m_display_info = "Tracking (nanotrack)";
                 m_display_color = cv::Scalar(0, 255, 0); // 绿色
             }
@@ -603,7 +644,7 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
         }
 
         // Snapshot the actual source observation before any delayed detector arbitration.
-        source.tracker_box = toIntRect(tracker_box);
+        source.tracker_box = toIntRect(candidate_box);
         source.tracker_valid = ok && source.tracker_box.width > 0 && source.tracker_box.height > 0;
         m_frame_buffer.back().tracker_box = source.tracker_box;
         m_frame_buffer.back().has_tracker_box = source.tracker_valid;
@@ -621,7 +662,7 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
         {
             {
                 cv::Rect roi;
-                const cv::Rect2f roi_base = has_kf_pred ? kf_pred_box
+                const cv::Rect2f roi_base = has_prediction ? prediction_box
                                            : (m_has_display_box ? m_display_box : cv::Rect2f());
                 if (roi_base.width > 0 && roi_base.height > 0)
                 {
@@ -655,7 +696,7 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
             {
                 const cv::Rect2f& best_match_box = res.best.box;
 
-                // 获取历史帧对应的 tracker_box / kf_pred_box
+                // Find the source frame and its saved prediction.
                 bool found = false;
                 size_t idx = 0;
                 for (size_t i = 0; i < m_frame_buffer.size(); ++i)
@@ -767,7 +808,7 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
                         {
                             m_display_info = "Re-initialized (jump accept)";
                             m_display_color = cv::Scalar(255, 255, 0); // 青色
-                            kf_needs_reset = true;
+                            out.reanchored = true;
                         }
                         m_yolo_jump_count = 0;
                         if (hist) {
@@ -794,7 +835,7 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
                         {
                             m_display_info = "Re-initialized (nanotrack)";
                             m_display_color = cv::Scalar(255, 255, 0); // 青色
-                            kf_needs_reset = true;
+                            out.reanchored = true;
                         }
                         else
                         {
@@ -864,47 +905,27 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
     }
 
     // ------------------------------------------------------------------
-    // KF 校正/重置 + 实时外推
+    // Produce the capture-time observation from the live motion estimate.
     // ------------------------------------------------------------------
-    if (m_has_display_box)
+    if (m_tracker_initialized && m_center_filter.initialized() && m_has_accepted_size)
     {
-        if (kf_needs_reset)
-        {
-            out.reset_los = true;
-            // 跟踪器刚被 YOLO 拉回：重置 KF 以清空错误的旧速度
-            const float rx = m_display_box.x, ry = m_display_box.y;
-            const float rw = m_display_box.width, rh = m_display_box.height;
-            m_kf->initialize(cv::Vec4d(rx + rw / 2.0, ry + rh / 2.0, rw, rh),
-                             frame_timestamp_us, ctx.R_cam_at_frame);
+        const cv::Point2f predicted_center{m_center_filter.predictOnly(frame_timestamp_us)};
+        const cv::Rect2f frame_prediction{centerToTopLeft(predicted_center, m_accepted_size)};
+        if (std::isfinite(frame_prediction.x) && std::isfinite(frame_prediction.y)
+            && std::isfinite(frame_prediction.width) && std::isfinite(frame_prediction.height)
+            && frame_prediction.width > 0 && frame_prediction.height > 0) {
+            out.observation_box = cv::Rect2d{static_cast<double>(frame_prediction.x),
+                static_cast<double>(frame_prediction.y), static_cast<double>(frame_prediction.width),
+                static_cast<double>(frame_prediction.height)}
+                & cv::Rect2d{0.0, 0.0, static_cast<double>(frame_w), static_cast<double>(frame_h)};
         }
-        else if (measurement_updated && m_has_raw_tracker_box)
-        {
-            // 使用原始 float 追踪结果校正（回溯到帧时刻）
-            const float rx = m_raw_tracker_box.x, ry = m_raw_tracker_box.y;
-            const float rw = m_raw_tracker_box.width, rh = m_raw_tracker_box.height;
-            m_kf->update(cv::Vec4d(rx + rw / 2.0, ry + rh / 2.0, rw, rh),
-                         frame_timestamp_us, ctx.R_cam_at_frame);
-        }
-
-        // predict_only 查询实时位置（不修改滤波器状态和历史）。
-        // 发布框裁剪到图像范围：贴边目标的外推可能越界，下游不应收到
-        // 图像外的测量（内部 KF 状态保持不裁剪，目标回到画内可自然恢复）
-        cv::Vec4d realtime;
-        if (m_kf->predictOnly(ctx.now_us, ctx.R_cam_now, realtime))
-        {
-            if (std::isfinite(realtime[0]) && std::isfinite(realtime[1])
-                && std::isfinite(realtime[2]) && std::isfinite(realtime[3])
-                && realtime[2] > 0 && realtime[3] > 0) {
-                out.observation_box = cv::Rect2d{realtime[0] - realtime[2] / 2.0,
-                    realtime[1] - realtime[3] / 2.0, realtime[2], realtime[3]}
-                    & cv::Rect2d{0.0, 0.0, static_cast<double>(frame_w), static_cast<double>(frame_h)};
-            }
-            cv::Rect2f rt_box(realtime[0] - realtime[2] / 2.0,
-                              realtime[1] - realtime[3] / 2.0,
-                              realtime[2], realtime[3]);
-            rt_box &= cv::Rect2f(0.0f, 0.0f,
-                                 static_cast<float>(frame_w), static_cast<float>(frame_h));
-            out.realtime_box = toBBoxRect(rt_box, true);
+        cv::Rect2f clipped_prediction{frame_prediction};
+        clipped_prediction &= cv::Rect2f(0.0f, 0.0f,
+                                          static_cast<float>(frame_w), static_cast<float>(frame_h));
+        out.prediction_box = toBBoxRect(clipped_prediction, true);
+        if (!has_candidate) {
+            m_display_box = toIntRect(frame_prediction);
+            m_has_display_box = true;
         }
     }
 
@@ -1008,6 +1029,30 @@ void HybridTrackerDiagnosticTestAccess::prime(HybridTracker &tracker, const Fram
     value.m_settings.max_size_jump_ratio = 10000;
     value.m_display_box = {40, 30, 20, 20}; value.m_has_display_box = true;
     value.m_previous_box = value.m_display_box; value.m_has_previous_box = true;
+}
+bool HybridTrackerDiagnosticTestAccess::acceptedMotion(HybridTracker &tracker, const FrameRef &frame,
+                                                       const cv::Rect2f &box) {
+    auto &value{dynamic_cast<HybridTrackerImp &>(tracker)};
+    value.m_detector->finishRound();
+    if (!value.m_tracker->init(frame, box)) { return false; }
+    value.m_tracker_initialized = true;
+    value.m_center_filter.initialize({box.x + box.width / 2.0f, box.y + box.height / 2.0f},
+        static_cast<int64_t>(frame->timestampUs()));
+    value.m_accepted_size = {box.width, box.height};
+    value.m_has_accepted_size = true;
+    value.m_display_box = HybridTrackerImp::toIntRect(box);
+    value.m_has_display_box = true;
+    value.m_previous_box = value.m_display_box;
+    value.m_has_previous_box = true;
+    return true;
+}
+bool HybridTrackerDiagnosticTestAccess::hasPrediction(const HybridTracker &tracker) {
+    const auto &value{dynamic_cast<const HybridTrackerImp &>(tracker)};
+    return value.m_center_filter.initialized() && value.m_has_accepted_size;
+}
+cv::Rect2f HybridTrackerDiagnosticTestAccess::bufferedTrackerBox(HybridTracker &tracker) {
+    auto &value{dynamic_cast<HybridTrackerImp &>(tracker)};
+    return value.m_frame_buffer.empty() ? cv::Rect2f{} : value.m_frame_buffer.back().tracker_box;
 }
 void HybridTrackerDiagnosticTestAccess::skipSubmission(HybridTracker &tracker) {
     dynamic_cast<HybridTrackerImp &>(tracker).m_frame_count = 0;

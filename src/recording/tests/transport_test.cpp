@@ -1,7 +1,10 @@
 #include "recording/recording_manager.h"
 
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <iostream>
+#include <regex>
 #include <thread>
 
 #include <rosbag2_cpp/reader.hpp>
@@ -100,10 +103,9 @@ void transport(const std::filesystem::path &root) {
         return true;
     }, "typed catalog roundtrip missing an entry");
     auto bbox{std::make_shared<vision_msgs::msg::Detection2D>(message<vision_msgs::msg::Detection2D>())};
-    auto los{std::make_shared<geometry_msgs::msg::TwistStamped>(message<geometry_msgs::msg::TwistStamped>())};
-    manager.submitObservationPair(1, bbox, los, false);
+    manager.submitObservation(1, bbox, false);
     std_msgs::msg::Header off{}; off.stamp.sec = 12; off.frame_id = "OFF";
-    manager.observeTrigger(off, 12000000001); manager.submitObservationPair(1, bbox, los, true);
+    manager.observeTrigger(off, 12000000001); manager.submitObservation(1, bbox, true);
     manager.seal("user_off"); manager.close();
     require(results.size() == 1 && results.back().phase == "complete", "catalog bag incomplete");
     require(results.back().topics.at("/fpv/tracker_trigger").written == 3, "identical real ON occurrences deduplicated");
@@ -125,6 +127,11 @@ void transport(const std::filesystem::path &root) {
     std::size_t directories{}; std::set<std::string> seen{};
     for (const auto &directory : std::filesystem::directory_iterator{root}) {
         ++directories; require(std::filesystem::exists(directory.path() / "session.json"), "summary missing");
+        std::ifstream summary_stream{directory.path() / "session.json"};
+        const std::string summary{std::istreambuf_iterator<char>{summary_stream}, std::istreambuf_iterator<char>{}};
+        require(std::regex_search(summary, std::regex{
+            "\\\"id\\\":\\\"target_bbox\\\"[^}]*\\\"source_kind\\\":\\\"direct_observation\\\""}),
+            "standalone box metadata retained paired source semantics");
         rosbag2_cpp::Reader reader{}; reader.open(directory.path().string());
         while (reader.has_next()) {
             const auto item{reader.read_next()}; const auto found{expected.find(item->topic_name)};
@@ -215,14 +222,11 @@ void policyAdmission(const std::filesystem::path &root) {
         require(changed.wait_for(lock, 2s, [&] { return opened; }), "policy writer did not reach gate");
     }
     auto bbox{std::make_shared<vision_msgs::msg::Detection2D>(message<vision_msgs::msg::Detection2D>())};
-    auto los{std::make_shared<geometry_msgs::msg::TwistStamped>(message<geometry_msgs::msg::TwistStamped>())};
-    manager.submitObservationPair(1, bbox, los, false);
-    manager.submitObservationPair(1, bbox, los, false);
+    manager.submitObservation(1, bbox, false);
+    manager.submitObservation(1, bbox, false);
     auto invalid_bbox{std::make_shared<vision_msgs::msg::Detection2D>()};
-    auto invalid_los{std::make_shared<geometry_msgs::msg::TwistStamped>()};
     invalid_bbox->header.stamp.sec = 12;
-    invalid_los->header.stamp = invalid_bbox->header.stamp;
-    manager.submitObservationPair(1, invalid_bbox, invalid_los, true);
+    manager.submitObservation(1, invalid_bbox, true);
     for (int index{}; index < 3; ++index) {
         auto imu{std::make_shared<sensor_msgs::msg::Imu>()};
         imu->header.frame_id = std::to_string(index);
@@ -248,10 +252,8 @@ void policyAdmission(const std::filesystem::path &root) {
     manager.close();
     manager.stopExecutor();
     const auto &first{result.topics.at(descriptor("target_bbox").name)};
-    const auto &second{result.topics.at(descriptor("target_los").name)};
-    require(first.accepted == 2 && second.accepted == 2 && first.policy_skipped == 1
-        && second.policy_skipped == 1 && first.written == second.written,
-        "pair sampling or final OFF bypass was not joint");
+    require(first.accepted == 2 && first.policy_skipped == 1 && first.written >= 2,
+        "box sampling or final OFF bypass was not preserved");
     const auto &imu{result.topics.at(descriptor("body_imu").name)};
     require(imu.written == 3 && imu.timestamp_fallback == 3 && imu.fallback_reasons[1] == 1
         && imu.fallback_reasons[2] == 1 && imu.fallback_reasons[3] == 1,

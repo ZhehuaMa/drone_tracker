@@ -145,7 +145,7 @@ Failures before device execution return diagnostics. A recoverable search failur
 
 `rk3576_tracker_replay CONFIG.yaml` creates four-model components through the factory and runs the real `HybridTracker`, starting with automatic detection. It requires no manual first-frame box. The standalone build additionally uses OpenSSL Crypto for file fingerprints. This tool has its own synchronous decoder and does not provide ROS, camera capture, or display acceleration.
 
-Copy [the FP16 configuration](../../parameters/replay_fp16.yaml) or [the INT8 configuration](../../parameters/replay_int8.yaml), then supply actual files, compatible model contracts, fixed video FPS, intrinsics, and a new output directory. Historical precision examples remain subject to the current native search-edge validation.
+Copy [the FP16 configuration](../../parameters/replay_fp16.yaml) or [the INT8 configuration](../../parameters/replay_int8.yaml), then supply actual files, compatible model contracts, fixed video FPS, and a new output directory. Use `camera: {}` for new runs. Existing schema-1 files may still specify `fx`, `fy`, `cx`, `cy`, `kf_r_size`, `kf_q_size` and `kf_history_len`. Replay validates these retired values and ignores them when predicting from image pixels and frame times. Historical precision examples remain subject to the current native search-edge validation.
 
 ```bash
 build/rk3576-yolo/rk3576_tracker_replay /absolute/path/run.yaml
@@ -153,7 +153,7 @@ build/rk3576-yolo/rk3576_tracker_replay /absolute/path/run.yaml
 
 Exactly one configuration is accepted. It supplies models, video, camera, algorithm, and output; there are no additional runtime options, ROS YAML imports, or environment overrides. Relative paths resolve from that configuration's directory. Keep the OpenCV `%YAML:1.0` header. Fields are required, booleans use integer 0/1, and unknown/duplicate keys, multiple documents, invalid numbers, and existing output directories are rejected before loading models.
 
-Intrinsics `fx/fy/cx/cy` are pixels in the decoded image. No image or intrinsics scaling is added. Fixed-rate frame i has time `1000000 + round(i * 1000000 / fps)` microseconds: at 30 FPS, the first three are 1000000, 1033333, and 1066667. Prediction time equals frame time, with identity camera rotation. Color input is converted once to grayscale. Unsupported formats, size changes, and a valid reported FPS conflicting with the configuration fail.
+Fixed-rate frame i has time `1000000 + round(i * 1000000 / fps)` microseconds: at 30 FPS, the first three are 1000000, 1033333, and 1066667. Prediction time equals frame time and does not use camera rotation. Color input is converted once to grayscale. Unsupported formats, size changes, and a valid reported FPS conflicting with the configuration fail.
 
 Replay waits one frame period after the previous update completes. A 60 ms update at 30 FPS is followed by approximately 33.333 ms waiting. It does not skip frames or burst to catch up. This differs from a real-time queue and cannot measure total model throughput.
 
@@ -163,7 +163,7 @@ Replay waits one frame period after the previous update completes. A 60 ms updat
 | `run.json` | Resolved configuration, file fingerprints, build identity, queried model/Runtime attributes, input statistics, state transitions, durations, and end reason |
 | `diagnostics.log` | Model, algorithm, and process diagnostics, separate from CSV |
 
-CSV `display_*`/`realtime_*` boxes use center-x/center-y/width/height; `nano_*` uses left/top/width/height. Invalid coordinates and non-finite scores are blank. Negative NanoTrack score indicates no valid inference. JSON counts and frame IDs use decimal strings to preserve integer precision. Durations distinguish decoding, conversion/copy, update, and waiting; parent and nested durations must not be added twice. P95 selects sorted item `ceil(0.95*N)`; empty samples are null.
+CSV `display_*`/`prediction_*` boxes use center-x/center-y/width/height; `nano_*` uses left/top/width/height. Invalid coordinates and non-finite scores are blank. Negative NanoTrack score indicates no valid inference. JSON counts and frame IDs use decimal strings to preserve integer precision. Durations distinguish decoding, conversion/copy, update, and waiting; parent and nested durations must not be added twice. P95 selects sorted item `ceil(0.95*N)`; empty samples are null.
 
 | End reason | Exit code |
 |---|---:|
@@ -199,7 +199,7 @@ Copy the appropriate parameter file and fill actual model paths and camera value
 | [SC233HGS production](../../parameters/rk3576_sc233hgs_production_params.yaml) | Continuous 60 FPS; OSD, timing, independent recording, and bag enabled; explicit target-board model paths |
 | [MJPEG video](../../parameters/rk3576_video_params.yaml) | OSD, timing, independent recording, and bag disabled; explicit video/models required |
 
-These are template settings, separate from C++ declaration defaults. Both camera templates derive focal values from the configured lens and pixel pitch. This approximation does not establish measured lens calibration or rotation-compensation accuracy. Absolute model paths are used directly; relative ROS model paths resolve below the installed package's `share/drone_tracker/models/`. RK3576 needs `tracker.yolo_engine`, `nano_template_backbone`, `nano_search_backbone`, and `nano_head`, with `nano_backbone` empty.
+These are template settings, separate from C++ declaration defaults. Both camera templates derive focal values from the configured lens and pixel pitch. This approximation does not establish measured lens calibration or image-space tracking accuracy. Absolute model paths are used directly; relative ROS model paths resolve below the installed package's `share/drone_tracker/models/`. RK3576 needs `tracker.yolo_engine`, `nano_template_backbone`, `nano_search_backbone`, and `nano_head`, with `nano_backbone` empty.
 
 Before capture, inspect `v4l2-ctl --list-devices`, `media-ctl -p`, and existing device users. Then start with an explicit input:
 
@@ -273,33 +273,27 @@ For finite video, use `rk3576_video.launch.py params_file:=/absolute/video.yaml 
 
 For an RK3576 camera with `osd.enabled=true`, service startup opens capture and HDMI after parameters, models, ROS interfaces, and display initialize. Before the first qualified frame the screen is black with waiting status and available telemetry. Healthy preview continues before ON and after OFF. ON starts tracking plus explicitly enabled recording/bag sessions. OFF closes result reception and clears target decorations immediately, while model and recording cleanup finish independently. Stop the service to release camera and HDMI devices.
 
-One persistent dispatcher drains capture. During Starting, Stopping, and idle phases it submits fresh unboxed preview. During Running, HDMI receives only images actually consumed by the tracker with their own `display_box`. A 60 FPS camera with 25 consumed frames per second can produce 25 new paired HDMI images per second. Repeated refresh of one image is separate. A stalled Running inference can enter stale-frame waiting; OFF resumes preview without waiting for that inference.
+One persistent dispatcher drains capture. During Starting, Stopping, and idle phases it submits fresh unboxed preview. During Running, HDMI receives only images actually consumed by the tracker with their own `display_box`. A 60 FPS camera with 25 consumed frames per second can produce 25 new HDMI frames per second. Repeated refresh of one image is separate. A stalled Running inference can enter stale-frame waiting; OFF resumes preview without waiting for that inference.
 
-The lifecycle applies to both `cached-overlay` and `legacy`. Cameras with OSD disabled, Jetson, finite video, and independent tools retain their ON/start and OFF/stop behavior. Preview does not publish bbox, LOS, state, or `/fpv/tracker_image`. Duplicate ON keeps the active round. While old model access finishes, only the latest desired ON/OFF state is retained. New rounds begin beyond a new dispatch boundary and never accept old tasks or results.
+The lifecycle applies to both `cached-overlay` and `legacy`. Cameras with OSD disabled, Jetson, finite video, and independent tools retain their ON/start and OFF/stop behavior. Preview does not publish a bbox, state, or `/fpv/tracker_image`. Duplicate ON keeps the active round. While old model access finishes, only the latest desired ON/OFF state is retained. New rounds begin beyond a new dispatch boundary and never accept old tasks or results.
 
 Camera startup/runtime failure ends continuous service with a nonzero result for the existing service restart policy. ON cannot reopen that failed stream. A tracking exception ends only its round; healthy preview continues and another ON may retry after cleanup. Recording, bag, and runtime display failures remain isolated. A failed display does not automatically reconnect and does not stop healthy tracking.
 
 `TRIG ON/OFF` shows the last control event for two seconds. Mission display requires an actually received `/fpv/mission_state=true` plus fresh connected, armed, guided `/mavros/state`. Tracking-state changes do not determine its lifetime. A MISSION trigger alone is insufficient. Mission end, flight-authorization loss/expiry, OFF, or DISMISS clears it; an invalidated attempt requires a later false then true mission event. DISMISS preserves tracking. See [the HDMI guide](../../docs/operations/RK3576_HDMI_OSD.md) for timing, visible fields, and restart limitations.
 
-Diagnostics use a stream ID and source sequence across ON/OFF, plus separate tracking-round IDs. Counters distinguish capture, dispatch, task replacement, actual consumption, and preview/paired submissions. Control acceptance, display completion, model/bag cleanup, and recording close have distinct timestamps. Display completion does not measure light reaching the screen. Messages already handed to ROS middleware may still arrive after OFF; clients retain their existing drain/discard behavior.
+Diagnostics use a stream ID and source sequence across ON/OFF, plus separate tracking-round IDs. Counters distinguish capture, dispatch, task replacement, actual consumption, and preview/tracking submissions. Control acceptance, display completion, model/bag cleanup, and recording close have distinct timestamps. Display completion does not measure light reaching the screen. Messages already handed to ROS middleware may still arrive after OFF; clients retain their existing drain/discard behavior.
 
-## RK3576 paired target observations
+## RK3576 standalone target observations
 
-RK3576 publishes floating `vision_msgs/msg/Detection2D` on `/fpv/target_bbox` and `geometry_msgs/msg/TwistStamped` on `/fpv/target_los`. A constructed pair shares its nanosecond reference timestamp. Valid frame IDs are `camera_frame` and `camera_flu`; an empty ID means invalid. FLU means forward/left/up camera coordinates. A valid bbox may coexist with invalid LOS when camera orientation is unavailable. `/mavros/imu/data` is recorded as received and never substitutes for `/fpv/gimbal` camera orientation.
+RK3576 publishes a floating `vision_msgs/msg/Detection2D` on `/fpv/target_bbox`. It does not publish `/fpv/target_los`. A frame observation uses that frame's nanosecond capture timestamp in delivered-image coordinates. `camera_frame` is valid only when tracking is valid and the clipped box has positive area; an empty frame ID means invalid. `/mavros/imu/data` is recorded as received and remains separate from target-box publication.
 
 `Detection2D.id` is a transient re-anchor event field, not a persistent target identity. Its only values are empty and `"reanchored"`. Successful tracker initialization or re-anchor marks the first valid publishable bbox with `"reanchored"`; the next ordinary valid bbox returns to empty. Invalid, no-target, and OFF notifications keep both `frame_id` and `id` empty, and an invalid notification does not consume a pending marker. If a re-anchor is suppressed by a duplicate or backward reference timestamp, the pending marker survives for the next valid publishable bbox. A new tracking round clears any pending marker.
 
-LOS is the line of sight from the camera to the target. `linear.y/z` store downward-positive pitch and left-positive yaw in radians. `angular.y/z` store rotation-compensated rates in radians per second. Other components are zero. These fields are angles, not linear velocity. Two independent ROS topics do not guarantee atomic network receipt; consumers pair messages by timestamp.
+For example, a frame captured at 10.000 s and processed at 10.050 s publishes a box stamped 10.000 s; images also retain 10.000 s. Camera orientation has no effect on the box. Calibration in delivered-image pixels is still used for camera metadata. Each omitted `camera.fx/fy` is derived from physical camera geometry; explicit positive focal overrides are used without rescaling. Both platforms calculate the center as half the actual frame dimensions. Remove legacy ROS `camera.cx/cy`. See [lens and image geometry](../../parameters/README.md#lens-and-image-geometry) for units, video requirements, and migration. HDMI sizing never changes intrinsics. Duplicate/backward observation timestamps suppress only the box independently of state/debug-image publication; a pending re-anchor marker can survive that suppression. A new round clears the publication-time guard and pending marker.
 
-`publish_prediction=false` is the default and describes capture time. When true, a latest pose qualifies only if `frame <= pose <= node_now` and its age is at most 300000 microseconds. Otherwise the reference falls back to capture time and the existing nearest capture pose. For frame 10.000 s, pose 10.030 s, and now 10.050 s, default messages use 10.000 s; prediction mode uses 10.030 s. Images always retain capture time. This does not add a freshness guarantee to nearest-pose lookup.
+OFF attempts one invalid box for an established round before sealing its bag; repeated OFF is deduplicated. Old frame results cannot publish valid observations afterward. An OFF notification is a control event, not an input frame or a TargetLost transition.
 
-Prediction and LOS share one resolved calibration in delivered-image pixels. Each omitted `camera.fx/fy` is derived from physical camera geometry; explicit positive focal overrides are used without rescaling. Both platforms always calculate the center as half the actual frame dimensions. Remove legacy ROS `camera.cx/cy`. See [lens and image geometry](../../parameters/README.md#lens-and-image-geometry) for units, video requirements, and migration. HDMI sizing never changes intrinsics. `los.rate_filter_tau` defaults to 0.12 seconds, must be finite/nonnegative, and is fixed at startup. Zero disables rate smoothing. First samples and gaps over 0.3 seconds start at zero angular rate. Invalid target/orientation or successful reanchoring resets rate history. Duplicate/backward observation timestamps suppress the pair independently of state/debug-image publication; the pending re-anchor marker follows the box rule above and can survive that suppression. A pose-clock rollback resets pose/rate history while retaining the round's publication guard. After system-clock correction, OFF then ON after cleanup establishes a new time base without synthetic times.
-
-The marker does not alter `/fpv/target_los`. That topic remains `geometry_msgs/msg/TwistStamped`, is paired by timestamp, uses the existing LOS validity and rate-reset rules, and has no re-anchor marker field.
-
-OFF attempts one invalid pair for an established round before sealing its bag; repeated OFF is deduplicated. Old frame results cannot publish valid observations afterward. An OFF notification is a control event, not an input frame or a TargetLost transition.
-
-BBox/LOS use reliable depth 10. Gimbal uses best-effort depth 10, MAVROS IMU best-effort depth 100, and debug images best-effort depth 1. For live image inspection:
+The target box uses reliable depth 10. `/fpv/gimbal` still uses best-effort depth 10 for raw recording, MAVROS IMU uses best-effort depth 100, and debug images use best-effort depth 1. For live image inspection:
 
 ```bash
 ros2 topic echo /fpv/tracker_image --qos-reliability best_effort
@@ -313,7 +307,7 @@ metadata. Recording does not enable publication or generate preview images.
 Independent original-camera video uses `recording.enabled`. See the
 [session topic recording guide](../../docs/operations/RK3576_SESSION_RECORDING.md).
 
-Bag admission is bounded to 256 messages and 64 MiB. A bbox/LOS pair consumes two slots and is admitted together or rejected together; rejection marks the bag incomplete. A disk error can still leave half a pair written and fails the bag. Open/write/close/collision failures leave healthy tracking, HDMI, and independent camera recording running. Per-round bag directories never overwrite earlier sessions.
+Bag admission is bounded to 256 messages and 64 MiB. A target box consumes one slot. A disk error on the box fails the session. Open/write/close/collision failures leave healthy tracking, HDMI, and independent camera recording running. Per-round bag directories never overwrite earlier sessions.
 
 ## Independent SC233HGS recording
 

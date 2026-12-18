@@ -18,7 +18,7 @@ The collector reads binary storage directly and preserves every Event field, inc
 | Initialization | `InitializeStart` / outer `InitializeEnd`, run/round/update/request; detail failure stage/error flags | Detail `InitializeEnd` does not consume the outer pair; unknown underlying code stays unknown |
 | Catch-up tracking | `CatchupStep`, `CatchupEnd`, source IDs, duration, summary `counts[0..2]` | Attempts/success/failure remain distinct; nested durations are not added to update duration |
 | Integer display boxes | `Output.box`, `other_box`, `BoxValid`, `OtherBoxValid`, `values[1]` tracking | Format 1 uses prediction `other_box` for publication evidence. Format 2 records exact publication values separately below |
-| Actual publication | `PublishStart` / `PublishEnd`, run/round/update, `Complete`, reason | Format 1 joins the corresponding Output. Format 2 also joins the observation sequence and independent LOS call below. Normal return proves call completion, not subscriber receipt |
+| Actual publication | `PublishStart` / `PublishEnd`, run/round/update, `Complete`, reason | Format 1 joins the corresponding Output. Format 2 also joins the observation sequence below. Normal return proves call completion, not subscriber receipt |
 | Frame age/prediction lag | Publication boundary `mono_ns`, exact source frame and reference timestamp; run M0/E0 | Format 1 uses prediction time; format 2 preserves the selected observation reference. Reject ambiguous identity or clock jumps; do not match closest timestamps |
 | Frame destinations | input log plus `FrameSelect`, `FrameSkip`, source EOF residuals | Every fixture frame has exactly one terminal destination; separate rejected/skipped/residual |
 | Stage timing | `Timing.values[0]`, `Observed`, `Complete`, counts | Optional detail metrics are not applicable in fixed basic mode |
@@ -32,7 +32,7 @@ A missing dependency, unsupported inference-observation field, missing actual pu
 ## Source-context interpretation 2
 
 Source-context interpretation 2 was introduced with binary format 1 and remains valid
-in format 2. Both formats use 256-byte events and preserve existing event and reason numbers. `RunStart.values[6] = 2` advertises the append-only interpretation.
+in format 2. Both formats use 256-byte events and preserve existing event and reason numbers. `RunStart.values[6] >= 2` advertises the append-only interpretation. Value 3 identifies the current standalone-box protocol; historical value-2 runs retain the paired bbox/LOS protocol.
 An absent marker means new availability/disposition counts are unavailable, even when
 an old `HistoryLookup/HistoryMiss` remains a valid image-history miss.
 
@@ -67,22 +67,21 @@ No age threshold or guarantee is introduced.
 
 Version 2 retains 256-byte events, old event numbers, and the meaning of
 `Output.box/other_box` as integer display/prediction evidence. New appended
-`ObservationBbox` and `ObservationLos` events preserve exact double values.
+`ObservationBbox` events preserve exact double values.
 `values[0]` is the round-local observation sequence, `values[1]` is the original
 nanosecond header time, and `values[2..5]` contain four double bit patterns copied
-with `memcpy`. BBox values are center-x, center-y, width and height; LOS values are
-pitch, yaw, pitch-rate and yaw-rate. `BoxValid` applies to the individual payload.
-`counts[0]` selects capture=0, qualified-pose=1, prediction-fallback=2.
+with `memcpy`. BBox values are center-x, center-y, width and height. `BoxValid`
+applies to the payload. `counts[0]` is 0 for capture time.
 
-Frame bbox calls retain `PublishStart/End`; LOS calls use `LosPublishStart/End`.
-Their round/update and observation sequence identify the independent calls.
+Frame bbox calls use `PublishStart/End`. Their round/update and observation
+sequence identify the call.
 Each call keeps its own success/failure outcome; normal return proves only call
 completion. `values[6]` on call records is the actual node-clock send boundary.
 `ObservationSuppressed/RepeatedTime` identifies duplicate/backward reference
 suppression and is not an unconsumed frame or a diagnostic gap.
 
 OFF payloads carry `ControlObservation` and have no input frame or update.
-`ControlBboxStart/End` and `ControlLosStart/End` identify their independent calls.
+`ControlBboxStart/End` identify the OFF control call.
 The Control producer owns these notifications; the preview dispatcher now owns
 an appended Dispatcher producer. Node, Camera and Yolo producer IDs are unchanged.
 Version 2 commit records therefore contain five written and five dropped counters
@@ -92,13 +91,19 @@ matching version and shared-region size; mismatch degrades diagnostics while
 healthy tracking continues.
 
 For each format-2 observation identity (run, round, observation sequence), the
-collector and metric calculator require exactly one bbox payload, one LOS
-payload, and one start/end pair for each topic call. All six records must share
-the message timestamp and frame update identity. Control observations instead
-have zero update/frame identities and carry the control flag on all six records.
-Missing a whole topic call or payload makes the evidence incomplete; it never
-becomes a zero-valued invalid LOS sample. Partial publication failures retain
-their separate outcomes and also prevent a complete-run verdict.
+collector and metric calculator require exactly one bbox payload and one
+start/end pair. All three records must share the message timestamp and frame
+update identity. Control observations instead have zero update/frame identities
+and carry the control flag on all three records. Missing the topic call or
+payload makes the evidence incomplete. A failed publication call also prevents a
+complete-run verdict.
+
+Historical paired runs retain `ObservationLos`, `LosPublishStart/End`, and
+`ControlLosStart/End` at their original numeric IDs. Each observation requires
+both payloads and both independent topic call pairs. The run marker, rather than
+the presence of a LOS record, selects this interpretation. Therefore, a paired
+run whose LOS evidence is entirely missing remains incomplete; it is not
+reclassified as a valid standalone run.
 
 ## Separate CPU evidence (schema 1)
 

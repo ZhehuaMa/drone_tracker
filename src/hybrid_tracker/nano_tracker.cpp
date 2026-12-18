@@ -81,8 +81,8 @@ void NanoTracker::init(const FrameRef& frame, const cv::Rect2f& bbox) {
     // 得到空框（初始化死循环）。搜索窗越界由预处理器的均值填充
     // 处理；这里只把中心约束到图像内、尺寸约束到图像量级（下限 min_wh），
     // 保证裁剪窗与图像有重叠且不会产生异常巨大的 padded 图。
-    const float cx = bbox.x + (bbox.width - 1) / 2.0f;
-    const float cy = bbox.y + (bbox.height - 1) / 2.0f;
+    const float cx = bbox.x + bbox.width / 2.0f;
+    const float cy = bbox.y + bbox.height / 2.0f;
     center_pos = cv::Point2f(
         std::max(0.0f, std::min(cx, static_cast<float>(w))),
         std::max(0.0f, std::min(cy, static_cast<float>(h))));

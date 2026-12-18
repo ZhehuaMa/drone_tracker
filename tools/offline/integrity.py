@@ -7,7 +7,7 @@ import sqlite3
 import struct
 import zlib
 
-from events import EVENT, decode_event, identity, reconcile
+from events import EVENT, decode_event, identity, reconcile, standalone_observations
 from records import sha256
 
 HEADER = struct.Struct("<IHHIII")
@@ -67,6 +67,7 @@ def pair_issues(events, start, end, field):
 
 def publication_issues(publications, events, frames):
     """Reconcile source capture with the independently saved diagnostic call outcomes."""
+    standalone = standalone_observations(events)
     evidence = defaultdict(list)
     kinds = {"vision_msgs/msg/Detection2D": "Bbox", "geometry_msgs/msg/TwistStamped": "Los"}
     for event in events:
@@ -97,6 +98,10 @@ def publication_issues(publications, events, frames):
                 or not start["mono_ns"] <= publication["start_ns"] <= publication["end_ns"] <= end["mono_ns"]):
             errors.append(f"Publication call outcome or timing contradicts diagnostics: {publication['attempt_id']}")
         if not publication["control"]:
+            if standalone and any(not event["flags"] & 4 or event["counts"][0] != 0
+                                  or event["frame_time_us"] * 1000 != event["values"][1]
+                                  for event in (observation, start, end)):
+                errors.append(f"Standalone observation differs from capture time: {publication['attempt_id']}")
             frame = frames.get(publication["capture_id"])
             if (frame is None or frame["disposition"] != "selected"
                     or frame["round_id"] != publication["round_id"]
@@ -213,14 +218,18 @@ def validate(run):
     for key in sorted(accepted - terminal):
         errors.append(f"Accepted request has no terminal outcome: {key}")
     observations = defaultdict(Counter)
+    legacy_pair = not standalone_observations(events)
     for row in events:
         if row["type"] in ("ObservationBbox", "ObservationLos", "PublishStart", "PublishEnd", "LosPublishStart",
                             "LosPublishEnd", "ControlBboxStart", "ControlBboxEnd", "ControlLosStart", "ControlLosEnd"):
             observations[(row["run_id"], row["round_id"], row["values"][0])][row["type"]] += 1
     for key, counts in observations.items():
         control = any(name.startswith("Control") for name in counts)
-        required = {"ObservationBbox", "ObservationLos"} | (set("ControlBboxStart ControlBboxEnd ControlLosStart ControlLosEnd".split())
-            if control else set("PublishStart PublishEnd LosPublishStart LosPublishEnd".split()))
+        required = ({"ObservationBbox", "ObservationLos"} if legacy_pair else {"ObservationBbox"}) | (
+            set("ControlBboxStart ControlBboxEnd ControlLosStart ControlLosEnd".split())
+            if control and legacy_pair else set("ControlBboxStart ControlBboxEnd".split())
+            if control else set("PublishStart PublishEnd LosPublishStart LosPublishEnd".split())
+            if legacy_pair else set("PublishStart PublishEnd".split()))
         if set(counts) != required or any(count != 1 for count in counts.values()):
             errors.append(f"Incomplete observation evidence: {key}")
     frame_ids = [row["frame_id"] for row in run["frames"]]

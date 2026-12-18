@@ -31,7 +31,7 @@ inline void declareParameters(rclcpp::Node &node) {
     for (const auto &entry : topicCatalog(true)) {
         const auto prefix{"bag.topics." + entry.id + "."};
         node.declare_parameter<std::string>(prefix + "name", entry.name);
-        if (entry.source != SourceKind::Pair) { node.declare_parameter<double>(prefix + "max_hz", entry.max_hz); }
+        if (entry.source != SourceKind::DirectObservation) { node.declare_parameter<double>(prefix + "max_hz", entry.max_hz); }
         node.declare_parameter<std::int64_t>(prefix + "max_messages", entry.max_messages);
         node.declare_parameter<std::int64_t>(prefix + "max_bytes", entry.max_bytes);
     }

@@ -57,7 +57,9 @@ bool Client::prepare(Mode mode, const std::string &endpoint, std::uint64_t run_i
     active.store(recorder_.get(), std::memory_order_release);
     const bool connected{connectConsumer()};
     auto started{event(Type::RunStart, connected ? Reason::None : Reason::Incomplete, !connected)};
-    started.values[6] = 2; // Append-only source-context and request-disposition interpretation.
+    // Value 2 retains the historical paired interpretation. Value 3 additionally
+    // identifies the current standalone-box protocol without changing event IDs.
+    started.values[6] = 3;
     recorder_->submit(Producer::Control, started);
     return connected;
 }

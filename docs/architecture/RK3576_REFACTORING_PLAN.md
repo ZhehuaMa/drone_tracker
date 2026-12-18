@@ -16,7 +16,7 @@ This document describes the current architecture and remaining work. Main specif
 |---|---|---|
 | ROS orchestration | Parameters, input selection, tracking rounds, observations, recording sessions | `src/drone_tracker_node.*`, `src/drone_tracker_main.cpp` |
 | Offline execution and evaluation | Complete immutable video preparation, typed ROS replay, source capture, saved-run metrics | `src/offline/`, `tools/offline/` |
-| Public algorithm | Detection scheduling, tracking, history replay, arbitration, box decoding, center fusion and rotation compensation | `src/hybrid_tracker/` |
+| Public algorithm | Detection scheduling, tracking, history replay, arbitration, box decoding, center fusion and image-space prediction | `src/hybrid_tracker/` |
 | Public frame and platform interfaces | Shared read-only images, frame-source operations, component creation and compatibility checks | `src/frame/`, public headers under `src/platform/` |
 | Jetson backend | TensorRT inference, VPI/CUDA preprocessing and device resources | `src/platform/jetson/`, Jetson model/preprocessing adapters |
 | Jetson input | Camera/video capture, decoding and original input queues | `src/mv_camera/` |
@@ -72,8 +72,8 @@ For a camera with `osd.enabled=true`, service startup begins capture and HDMI pr
 `need_save` controls RK3576 ROS bag recording. `src/recording/RecordingManager`
 owns the fixed application catalog, subscriptions and a dedicated callback
 executor. One asynchronous `BagSession` worker writes each ON/OFF session.
-The tracker directly forwards authoritative triggers and paired bbox/LOS
-observations. Published debug images are eligible for sampled recording only
+The tracker directly forwards authoritative triggers and standalone target
+boxes. Published debug images are eligible for sampled recording only
 during ON; recording never enables their publication or creates preview images.
 `visualized_result` independently enables live debug images for consumed tracking
 frames and remains false in the normal production profile. `recording.enabled`
@@ -90,7 +90,7 @@ without the optional topic role keep the old executor/writer split. Each new
 worker confirms affinity before work; historical manually pinned measurements
 do not validate a new automatic-binding binary.
 
-RK3576 bbox and LOS observations share one reference timestamp. LOS means the camera-to-target direction and its rotation-compensated angular rates. Default `publish_prediction=false` uses capture time; prediction mode selects an eligible pose time or falls back to capture time. Preserve the separate image capture timestamp, floating observation precision, validity rules, and QoS. Tracking states remain `Detecting=0`, `TargetFound=1`, `Tracking=2`, and `TargetLost=3`; preview does not create another algorithm state.
+RK3576 target boxes use one capture timestamp and do not depend on gimbal orientation. The separate image capture timestamp, floating observation precision, validity rules, and QoS remain fixed. Tracking states remain `Detecting=0`, `TargetFound=1`, `Tracking=2`, and `TargetLost=3`; preview does not create another algorithm state.
 
 The `ON MISSION` display requires a received mission-start event and fresh connected, armed, guided flight status. Tracking-state publications do not determine its lifetime. Follow the current mission policy and [HDMI guide](../operations/RK3576_HDMI_OSD.md) for cancellation and reauthorization.
 

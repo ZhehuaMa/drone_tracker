@@ -83,7 +83,7 @@ ReplayReport::ReplayReport(ReplayConfig config) : config_{std::move(config)} {
     csv_.open(config_.directory / "frames.csv");
     log_.open(config_.directory / "diagnostics.log", std::ios::app);
     csv_ << "frame_index,timestamp_us,now_us,consumed,tracking,state,display_valid,display_cx,display_cy,"
-            "display_width,display_height,realtime_valid,realtime_cx,realtime_cy,realtime_width,realtime_height,"
+            "display_width,display_height,prediction_valid,prediction_cx,prediction_cy,prediction_width,prediction_height,"
             "nano_valid,nano_x,nano_y,nano_width,nano_height,nano_score,info,decode_ms,convert_copy_ms,update_ms,"
             "wait_ms,submit_ns,interval_ms,lag_ms\n";
     csv_ << std::setprecision(17);
@@ -119,7 +119,7 @@ void ReplayReport::frame(const FrameRecord &r) {
     csv_ << r.index << ',' << r.timestamp_us << ',' << r.timestamp_us << ',' << r.output.consumed << ','
          << r.output.tracking << ',' << static_cast<int>(r.output.state);
     box(csv_, r.output.display_box);
-    box(csv_, r.output.realtime_box);
+    box(csv_, r.output.prediction_box);
     const bool valid{r.nano.width > 0 && r.nano.height > 0 && std::isfinite(r.nano.x) && std::isfinite(r.nano.y) &&
                      std::isfinite(r.nano.width) && std::isfinite(r.nano.height)};
     csv_ << ',' << valid;
@@ -174,6 +174,7 @@ void ReplayReport::summary(const std::string &reason, std::uint64_t read_count, 
         out << hash.first << hash.second;
     }
     out << "}" << "configuration" << "{";
+    out << "file" << config_.file.string();
     writeConfig(out, config_);
     out << "}" << "input" << "{" << "width" << metadata_.width << "height" << metadata_.height << "decoder"
         << metadata_.backend << "metadata_fps_available"
