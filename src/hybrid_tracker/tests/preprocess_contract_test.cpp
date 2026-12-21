@@ -341,6 +341,92 @@ void checkRoundCleanup() {
     }
 }
 
+YoloResult waitForFrame(YoloV8Detector &detector, std::uint64_t id) {
+    using namespace std::chrono_literals;
+    YoloResult result{};
+    const auto deadline{std::chrono::steady_clock::now() + 5s};
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (detector.get_result(result) && result.frame_id == id) { return result; }
+        std::this_thread::sleep_for(1ms);
+    }
+    throw std::runtime_error("missing detector result");
+}
+
+void checkBackloggedMiss(bool restart) {
+    using namespace std::chrono_literals;
+    auto trace{std::make_shared<SessionTrace>()};
+    std::promise<void> entered{}, resume{};
+    auto gate{resume.get_future().share()};
+    std::once_flag first{};
+    trace->before_infer = [&] { std::call_once(first, [&] { entered.set_value(); gate.wait(); }); };
+    YoloV8Detector detector{std::make_unique<MockYoloCalls>(trace),
+        std::make_unique<MockYoloPreprocessor>(trace), 0.5f, 0.5f, 2, 0.5f};
+    require(detector.init(), "backlog init");
+    const cv::Rect roi{20, 20, 40, 40};
+    auto submit{[&](int id) {
+        SourceComparison source{};
+        source.frame_id = id;
+        source.capture_time_us = id * 1000;
+        source.generation = restart && id == 100 ? 6 : 7;
+        auto frame{std::make_shared<MockFrame>(id, FramePixelFormat::Gray8, false, source.capture_time_us)};
+        return detector.request(frame, id, roi, source);
+    }};
+    require(submit(100), "initial request");
+    const bool running{entered.get_future().wait_for(2s) == std::future_status::ready};
+    const bool queued{submit(102) && submit(104) && !submit(103)};
+    resume.set_value();
+    require(running && queued, "failed to establish backlog");
+    const auto result{waitForFrame(detector, 104)};
+    require(result.source.frame_id == 104 && result.source.capture_time_us == 104000
+            && result.source.generation == 7, "wrong fallback source");
+    require(detector.needsFallbackFrame() == restart, "wrong generation reserved fallback");
+    detector.finishRound();
+    require(trace->source_pixels == std::vector<int>{100, 104}
+            && trace->source_times == std::vector<std::uint64_t>{100000, 104000}, "stale frame used for recovery");
+    require(trace->regions == std::vector<cv::Rect>{roi, restart ? roi : cv::Rect{}}
+            && trace->inferences == 2, "wrong recovery passes");
+}
+
+void checkFallbackLifecycle() {
+    using namespace std::chrono_literals;
+    auto trace{std::make_shared<SessionTrace>()};
+    YoloV8Detector failed{std::make_unique<MockYoloCalls>(trace),
+        std::make_unique<MockYoloPreprocessor>(trace), 0.5f, 0.5f, 2, 0.5f, 0.8f,
+        [](std::function<void()>) { return std::thread{}; }};
+    require(!failed.init() && !failed.request(std::make_shared<MockFrame>(), 1), "failed startup accepted work");
+    YoloV8Detector detector{std::make_unique<MockYoloCalls>(trace),
+        std::make_unique<MockYoloPreprocessor>(trace), 0.5f, 0.5f, 2, 0.5f};
+    require(detector.init(), "lifecycle init");
+    const cv::Rect roi{20, 20, 40, 40};
+    auto frame{std::make_shared<MockFrame>()};
+    require(detector.request(frame, 100, roi), "crop request");
+    waitForFrame(detector, 100);
+    require(!detector.request(frame, 100, roi) && !detector.request(frame, 101, roi)
+            && !detector.request({}, 102) && detector.needsFallbackFrame(), "rejection lost fallback");
+    require(detector.request(std::make_shared<MockFrame>(21, FramePixelFormat::Gray8, false, 124), 103, roi),
+            "newer request");
+    waitForFrame(detector, 103);
+    detector.finishRound();
+    require(detector.request(frame, 1), "ordinary full image");
+    waitForFrame(detector, 1);
+    require(!detector.needsFallbackFrame(), "full miss chained");
+    detector.finishRound();
+    require(detector.request(frame, 1, roi), "restart crop");
+    waitForFrame(detector, 1);
+    require(detector.needsFallbackFrame(), "crop miss lost");
+    detector.finishRound();
+    std::promise<void> entered{}, release{};
+    trace->before_infer = [&] { entered.set_value(); release.get_future().wait(); };
+    require(detector.request(frame, 1, roi), "last crop");
+    require(entered.get_future().wait_for(2s) == std::future_status::ready, "stop setup");
+    auto stop{std::async(std::launch::async, [&] { detector.stop(); })};
+    require(stop.wait_for(30ms) == std::future_status::timeout, "stop returned during inference");
+    release.set_value();
+    stop.get();
+    require(!detector.needsFallbackFrame() && trace->sessions == 0 && trace->inferences == 5
+            && trace->regions == std::vector<cv::Rect>{roi, {}, {}, roi, roi}, "stale search or active session");
+}
+
 void checkYolo(int hit_call, float score, bool fail_prepare = false, bool fail_model = false, int classes = 4, int target = 2) {
     auto trace{std::make_shared<SessionTrace>()};
     trace->classes = classes;
@@ -353,37 +439,33 @@ void checkYolo(int hit_call, float score, bool fail_prepare = false, bool fail_m
         std::make_unique<MockYoloCalls>(trace), std::make_unique<MockYoloPreprocessor>(trace), 0.5f, 0.5f, trace->target, 0.5f};
     require(detector.init(), "模拟 YOLO 初始化失败");
     const cv::Rect roi{20, 20, 40, 40};
-    require(detector.request(std::make_shared<MockFrame>(), 77, roi), "请求失败");
-    YoloResult result;
-    const auto deadline{std::chrono::steady_clock::now() + std::chrono::seconds{5}};
-    bool received{false};
-    while (!(received = detector.get_result(result)) && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds{1});
-    }
-    detector.stop(); // join 后再读 trace，避免测试自身产生数据竞争。
-    require(received && result.frame_id == 77, "异步结果未返回原帧号");
-    require(trace->begins == 1, "一次请求建立了多个快照");
-    require(trace->regions.front() == roi, "ROI 未优先执行");
-    const bool expected_hit{!fail_prepare && !fail_model && hit_call > 0 && score >= (hit_call == 1 ? 0.25f : 0.5f)};
-    require(result.has_target == expected_hit, "检测阈值或目标选择发生变化");
-    if (expected_hit) {
-        require(result.best.classId == target && result.best.score == score, "未返回精确目标类别或目标分数");
-        require(trace->inferences == hit_call && trace->regions.size() == static_cast<std::size_t>(hit_call),
-                "有效目标没有终止级联或输入未释放");
-    }
-    if (trace->regions.size() > 1) {
-        require(trace->regions[1] == cv::Rect{}, "全图阶段顺序错误");
-    }
-    if (trace->regions.size() > 2) {
-        const auto tiles{YoloV8Detector::createOverlappingTiles(100, 80, 0.2f)};
-        for (std::size_t i{2}; i < trace->regions.size(); ++i) {
-            require(trace->regions[i] == tiles[i - 2], "切片顺序变化");
+    const auto run = [&](std::uint64_t id, bool full_image) {
+        auto frame{std::make_shared<MockFrame>(20, FramePixelFormat::Gray8, false, id)};
+        require(detector.request(frame, id, roi), "request rejected");
+        const auto result{waitForFrame(detector, id)};
+        const bool expected_hit{!fail_prepare && !fail_model && hit_call == static_cast<int>(id - 76)
+                                && score >= (full_image ? 0.5f : 0.25f)};
+        require(result.has_target == expected_hit, "unexpected detection threshold");
+        if (expected_hit) {
+            require(result.best.classId == target && result.best.score == score, "wrong class or score");
         }
-    }
-    if (fail_prepare) {
-        require(trace->inferences == 0, "预处理失败仍触发推理");
-    }
+        require(detector.needsFallbackFrame() == (!expected_hit && !full_image && !fail_prepare && !fail_model),
+                "wrong recovery state");
+        return expected_hit;
+    };
+    const bool hit{run(77, false)};
+    const bool fallback{!hit && !fail_prepare && !fail_model};
+    run(78, fallback);
+    if (fallback) { run(79, false); }
+    detector.finishRound();
+    require(!detector.needsFallbackFrame(), "recovery survived cleanup");
+    const std::vector<cv::Rect> expected{!fallback ? std::vector<cv::Rect>{roi, roi}
+                                             : std::vector<cv::Rect>{roi, {}, roi}};
+    require(trace->regions == expected, "unexpected search order");
+    require(trace->begins == static_cast<int>(expected.size()), "duplicate snapshot");
+    require(trace->inferences == (fail_prepare ? 0 : trace->begins), "duplicate or missing inference");
 }
+
 struct NanoTrace {
     int templates{0};
     int searches{0};
@@ -559,6 +641,9 @@ int main() {
     require(mean.value() == 90, "新目标复用了旧均值");
     mean.initialize(std::make_shared<MockFrame>(90, FramePixelFormat::Gray8, true));
     require(mean.value() == 114 && !mean.valid(), "映射失败回退或模板提交边界错误");
+    checkFallbackLifecycle();
+    checkBackloggedMiss(false);
+    checkBackloggedMiss(true);
     checkYolo(1, 0.7f, false, false, 6, 4);
     checkYolo(1, 0.7f, false, false, 9000, 8999);
     checkYolo(1, 0.4f); // ROI 使用放宽阈值。
@@ -566,7 +651,7 @@ int main() {
     checkYolo(3, 0.9f);
     checkYolo(2, 0.4f); // 同分数在全图被正常阈值拒绝。
     checkYolo(0, 0.0f, true);
-    checkYolo(1, 0.9f, false, true); // 模型失败仍返回原帧号且继续既有级联。
+    checkYolo(1, 0.9f, false, true);
     checkNano();
-    std::cout << "真实级联、状态更新、结果租约和错误传播测试通过\n";
+    std::cout << "Single search, state, result lifetime and error propagation checks passed\n";
 }

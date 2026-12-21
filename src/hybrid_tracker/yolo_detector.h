@@ -9,6 +9,7 @@
 #include <condition_variable>
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <cstdint>
 #include <opencv2/opencv.hpp>
 
@@ -71,12 +72,7 @@ public:
     /** @brief 校验注入模型的输入契约并启动工作线程 */
     bool init();
 
-    /** @brief 请求对新帧进行检测（ROI -> 全图 -> 自适应切片级联）
-     * @param frame 要处理的图像
-     * @param frame_id 帧号，随结果一并返回
-     * @param roi 感兴趣区域 (如果为空则直接全图+切片)
-     * @return 如果成功提交检测，则为 true
-     */
+    /** Submit a newer frame for one ROI or full-image search. An empty ROI selects the whole image. */
     bool request(const FrameRef& frame, uint64_t frame_id,
                  const cv::Rect& roi = cv::Rect(), const SourceComparison &source = {});
 
@@ -99,9 +95,8 @@ public:
     /** @brief 停止提交 update 后调用；撤销排队任务，等待帧访问结束并清空旧结果。 */
     void finishRound();
 
-    /** @brief 自适应重叠切片（Python create_overlapping_tiles 移植）：
-     * 短边固定 2 份，长边自适应最少份数(>=2)使每块尽量正方形 */
-    static std::vector<cv::Rect> createOverlappingTiles(int width, int height, float overlap_ratio);
+    /** True when a missed ROI still needs a new frame for recovery. */
+    bool needsFallbackFrame() const;
 
 private:
     friend struct HybridTrackerDiagnosticTestAccess;
@@ -113,7 +108,7 @@ private:
     /** @brief 对模型输出进行后处理（解码, NMS）
      * @param output 模型的原始输出
      * @param lb 预处理中的 letterbox 变换参数
-     * @param global_offset 全局坐标偏移量 (用于切片或ROI)
+     * @param global_offset 全局坐标偏移量 (ROI)
      * @param results [out] 检测结果列表
      */
     void postprocess(const float* output, const TensorShape &output_dims, const LetterboxTransform& lb, const cv::Size& image_size,
@@ -143,6 +138,13 @@ private:
     std::condition_variable m_cv_idle{};
     bool m_executing{false};
     bool m_cleaning{false};
+    bool m_full_image_pending{false};  // Protected by m_mutex. Never retains a frame.
+
+    // Admission is monotonic within a round, including pending replacements.
+    struct SourceOrder {
+        std::uint64_t generation{}, frame_id{}, timestamp_us{};
+    };
+    std::optional<SourceOrder> m_latest_source{};
 
     struct Request {
         FrameRef frame;

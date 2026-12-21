@@ -901,7 +901,7 @@ void testDetectingSnapshotOrder() {
             const auto output{tracker->update(context(2))};
             require(output.consumed && (output.state == TrackerState::TargetFound) == positive,
                     "saved Detecting result was lost or had the wrong sign");
-            // Each negative request may traverse several stages; wait for B's frame session.
+            // Wait for the second frame session.
             const auto deadline{std::chrono::steady_clock::now() + std::chrono::seconds{2}};
             while (trace->begins < 2 && std::chrono::steady_clock::now() < deadline) {
                 std::this_thread::yield();
@@ -957,6 +957,85 @@ struct SnapshotHook {
     }
     ~SnapshotHook() { HybridTrackerDiagnosticTestAccess::snapshot_hook = {}; }
 };
+void testFallbackCadence() {
+    for (int interval : {4, 2}) {
+        for (bool backlog : {false, true}) {
+            Recording recording{diagnostics::Mode::Detail};
+            auto trace{std::make_shared<Trace>()};
+            trace->target_score = 0;
+            auto config{settings()};
+            config.yolo_interval = interval;
+            auto tracker{HybridTracker::CreateInstance(config, components(trace), launcher(trace))};
+            require(tracker->init(), "fallback cadence init");
+            HybridTrackerDiagnosticTestAccess::prime(*tracker, context(99).frame);
+            HybridTrackerDiagnosticTestAccess::advanceTo(*tracker, 99);
+            WorkerGate gate{trace};
+            tracker->update(context(100));
+            waitModel(trace, 1);
+            if (backlog) {
+                for (int id{101}; id <= 104; ++id) { tracker->update(context(id)); }
+            }
+            gate.release();
+            waitIdle(*tracker);
+            if (!backlog) {
+                for (int id{101}; id <= 104; ++id) {
+                    tracker->update(context(id));
+                    waitIdle(*tracker);
+                }
+                const auto reads{eventsOf(recording, diagnostics::Type::ResultRead, 101)};
+                const auto requests{eventsOf(recording, diagnostics::Type::RequestDecision, 101)};
+                require(reads.size() == 1 && requests.size() == 1 && reads.front().mono_ns <= requests.front().mono_ns,
+                        "miss did not precede fallback request");
+            }
+            const std::vector<int> expected{backlog ? std::vector<int>{0, 1}
+                : interval == 4 ? std::vector<int>{0, 1, 0} : std::vector<int>{0, 1, 0, 1, 0}};
+            std::vector<int> stages{};
+            for (const auto &event : captured(*recording.region)) {
+                if (event.type == diagnostics::Type::DetectStage) { stages.push_back(event.values[0]); }
+            }
+            require(stages == expected && trace->observed_source_times.back() == 1040000
+                    && trace->observed_source_times[1] == (backlog ? 1040000u : 1010000u)
+                    && eventsOf(recording, diagnostics::Type::RequestDecision, 104).size() == 1,
+                    "wrong search sequence, replacement or interval");
+            tracker->finishRound();
+        }
+    }
+}
+
+void testIntervalTimeout() {
+    for (int interval : {4, 2}) {
+        Recording recording{diagnostics::Mode::Basic};
+        auto config{settings()};
+        require(config.yolo_interval == 4 && config.lost_max_count == 5, "tracker defaults changed");
+        config.yolo_interval = interval;
+        auto trace{std::make_shared<Trace>()};
+        trace->target_score = 0;
+        auto tracker{HybridTracker::CreateInstance(config, components(trace), launcher(trace))};
+        require(tracker->init(), "timeout setup");
+        for (int id{1}; id <= 8; ++id) {
+            tracker->update(context(id));
+            waitIdle(*tracker);
+            require(trace->calls == id, "acquisition skipped an update");
+        }
+        tracker->reset();
+        HybridTrackerDiagnosticTestAccess::prime(*tracker, context(1).frame);
+        WorkerGate gate{trace};
+        const int timeout{interval == 4 ? 61 : 31};
+        for (int id{1}; id <= timeout; ++id) {
+            tracker->update(context(id));
+            const auto counts{HybridTrackerDiagnosticTestAccess::counters(*tracker)};
+            require(counts[2] == (id < timeout) && counts[1] == (id < timeout ? id : 0), "wrong timeout boundary");
+        }
+        gate.release();
+        tracker->finishRound();
+        // The diagnostic update ID spans rounds. Eight acquisition calls preceded reset.
+        for (int id{1}; id <= 12; ++id) {
+            const auto requests{eventsOf(recording, diagnostics::Type::RequestDecision, id + 8)};
+            require(requests.size() == (id % interval == 0 ? 1u : 0u), "ordinary cadence shifted");
+        }
+    }
+}
+
 void testTrackingSnapshotOrderAndEarlyReturns() {
     for (auto mode : {diagnostics::Mode::Off, diagnostics::Mode::Basic, diagnostics::Mode::Detail}) {
         for (bool submit : {false, true}) {
@@ -1487,6 +1566,8 @@ int main(int argc, char **argv) {
         testSubmittedSnapshotAfterNanoFailure();
         testUnreadResultAdmission();
         testDetectingSnapshotOrder();
+        testFallbackCadence();
+        testIntervalTimeout();
         testTrackingSnapshotOrderAndEarlyReturns();
         testCompletionAfterSnapshot();
         testRequestOverlapsRecoveryAndRoundCleanup();

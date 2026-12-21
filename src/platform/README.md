@@ -103,7 +103,9 @@ build/rk3576-yolo/rk3576_yolo_probe --model /models/yolo.rknn \
   --mode region --image /inputs/sample.jpg --dump results/sample
 ```
 
-`--target` is one exact zero-based class ID, also exposed as `tracker.yolo_target_class_id` in ROS. A target of 0 means class 0. It does not accept every class. Class bounds are checked before detection starts. `--roi x y width height` supplies a preferred image region. Detection runs the real asynchronous region/full-image/tile cascade. The first successful stage supplies its highest-scoring target; other classes do not participate in NMS, the removal of highly overlapping duplicate boxes.
+`--target` is one exact zero-based class ID, also exposed as `tracker.yolo_target_class_id` in ROS. A target of 0 means class 0. It does not accept every class. Class bounds are checked before detection starts. `--roi x y width height` supplies a preferred image region. Each request searches one region or the whole image. After a region miss, the next video frame gets a full-image search. A still image has no follow-up frame. The detector returns the highest-scoring target after non-maximum suppression (NMS) removes overlapping duplicates within the target class.
+
+The submitting thread supplies the image and its source information together. One waiting request can be replaced until pickup. The detector worker owns the active session and keeps device inputs alive through synchronous inference. A completed region miss reserves only the next newer search. Ending a round cancels waiting work, drains active access and clears the reservation.
 
 Region mode exports `.input.u8`, six `.output0.f32` through `.output5.f32` files, and `.prediction.f32`. `--constant 0`, `114`, or `255` can replace an image for numerical checks. Nine-output variants, precomputed-probability variants, and arbitrary normalization contracts are not accepted. See the dated [YOLO validation](../../openspec/changes/archive/2026-09-11-implement-rk3576-yolo-backend/board-validation.md) and [FP16 input change](../../openspec/changes/archive/2026-09-20-support-rk3576-yolo-fp16-input/validation.md) for their actual evidence and limitations.
 

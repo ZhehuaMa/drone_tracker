@@ -8,7 +8,6 @@
 #include <opencv2/opencv.hpp>
 
 #include "dcf_tracker.h"
-#include "yolo_detector.h"
 
 static int failures = 0;
 static int checks = 0;
@@ -157,43 +156,12 @@ static void testCenterKF()
     }
 }
 
-// ---------------------------------------------------------------------------
-// 自适应重叠切片
-// ---------------------------------------------------------------------------
-static void testTiles()
-{
-    auto tiles = YoloV8Detector::createOverlappingTiles(960, 960, 0.2f);
-    CHECK(tiles.size() == 4, "960x960 -> 4 tiles (2x2)");
-    bool covers_tl = false, covers_br = false, in_bounds = true;
-    for (const auto& t : tiles)
-    {
-        if (t.contains(cv::Point(0, 0))) covers_tl = true;
-        if (t.contains(cv::Point(959, 959))) covers_br = true;
-        if (t.x < 0 || t.y < 0 || t.x + t.width > 960 || t.y + t.height > 960) in_bounds = false;
-    }
-    CHECK(covers_tl && covers_br && in_bounds, "960x960 tiles cover corners and stay in bounds");
-    CHECK(std::abs(tiles[0].width - 534) <= 1, "first tile width ~534 (Python parity)");
-
-    tiles = YoloV8Detector::createOverlappingTiles(1920, 1200, 0.2f);
-    CHECK(tiles.size() == 6, "1920x1200 -> 6 tiles (2x3)");
-    int rows = 0, cols = 0;
-    std::vector<int> ys, xs;
-    for (const auto& t : tiles)
-    {
-        if (std::find(ys.begin(), ys.end(), t.y) == ys.end()) ys.push_back(t.y);
-        if (std::find(xs.begin(), xs.end(), t.x) == xs.end()) xs.push_back(t.x);
-    }
-    CHECK(ys.size() == 2 && xs.size() == 3, "1920x1200 tiles form a 2x3 grid");
-}
-
 int main()
 {
     std::printf("== GrayscaleDCF ==\n");
     testDCF();
     std::printf("== CenterKalmanFilter ==\n");
     testCenterKF();
-    std::printf("== createOverlappingTiles ==\n");
-    testTiles();
 
     std::printf("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

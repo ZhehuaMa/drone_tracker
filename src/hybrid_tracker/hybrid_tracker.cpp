@@ -423,7 +423,7 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
     cv::Rect2f candidate_box{};
 
     // ------------------------------------------------------------------
-    // 分支 1：跟踪器未初始化 -> 检测（ROI(KF预测) -> 全图 -> 切片 由 worker 完成）
+    // Acquisition requests a search on every update.
     // ------------------------------------------------------------------
     if (!m_tracker_initialized)
     {
@@ -658,7 +658,7 @@ TrackerOutput HybridTrackerImp::update(const FrameContext& ctx)
 #endif
 
         // 定期请求 YOLO 检测（ROI 优先）
-        if (m_frame_count % m_settings.yolo_interval == 0)
+        if (m_frame_count % m_settings.yolo_interval == 0 || m_detector->needsFallbackFrame())
         {
             {
                 cv::Rect roi;
@@ -1053,6 +1053,15 @@ bool HybridTrackerDiagnosticTestAccess::hasPrediction(const HybridTracker &track
 cv::Rect2f HybridTrackerDiagnosticTestAccess::bufferedTrackerBox(HybridTracker &tracker) {
     auto &value{dynamic_cast<HybridTrackerImp &>(tracker)};
     return value.m_frame_buffer.empty() ? cv::Rect2f{} : value.m_frame_buffer.back().tracker_box;
+}
+int HybridTrackerDiagnosticTestAccess::interval(const HybridTracker &tracker) {
+    return dynamic_cast<const HybridTrackerImp &>(tracker).m_settings.yolo_interval;
+}
+void HybridTrackerDiagnosticTestAccess::advanceTo(HybridTracker &tracker, int count) {
+    auto &value{dynamic_cast<HybridTrackerImp &>(tracker)};
+    value.m_frame_count = count;
+    value.m_frame_id_counter = count;
+    value.m_update_counter = count;
 }
 void HybridTrackerDiagnosticTestAccess::skipSubmission(HybridTracker &tracker) {
     dynamic_cast<HybridTrackerImp &>(tracker).m_frame_count = 0;

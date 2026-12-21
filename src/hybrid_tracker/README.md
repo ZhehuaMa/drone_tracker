@@ -15,7 +15,7 @@ Read the [algorithm review](../../docs/architecture/ALGORITHM_REVIEW.md) for the
 | [nano_tracker.cpp](nano_tracker.cpp) | NanoTrackV3 image features and bounding-box estimation |
 | [dcf_tracker.cpp](dcf_tracker.cpp) | DCF/NanoTrack center fusion, the `CenterKalmanFilter`, and DCF fallback |
 
-`HybridTracker` owns the live center filter, last accepted box size, and recovery frame cache. The YOLO worker owns only its request slot and result slot; detector requests copy the source frame identity and pre-update comparison values rather than borrowing mutable predictor state. All prediction and output rectangles use top-left coordinates after an explicit conversion from center and size.
+`HybridTracker` owns the live center filter, last accepted box size, and recovery frame cache. Detector requests copy the source frame identity and pre-update comparison values. The detector lock protects one replaceable request, the unread result and the pending fallback. Only the worker uses the active image session. After a completed crop miss it searches the next available newer frame in full, retaining no image for fallback. A tracker reset changes the round identifier without waiting for active inference. Round finish and shutdown drain active image access. All prediction and output rectangles use top-left coordinates after an explicit conversion from center and size.
 
 ## Portable verification
 

@@ -1,5 +1,6 @@
 #include "drone_tracker_node.h"
 #include "ros_test_support.h"
+#include "hybrid_tracker/tests/diagnostic_test_access.h"
 #include "platform/rk3576/video_frame_source.h"
 #include "platform/rk3576/host_frame.h"
 
@@ -14,6 +15,9 @@
 // 测试不链接生产平台，因此没有真实 RKNN 推理或运行期假模型参数。
 std::unique_ptr<PlatformFactory> CreatePlatformFactory() { throw std::logic_error("Test must inject factory"); }
 struct DroneTrackerNodeTestAccess {
+    static int interval(const DroneTrackerNode &node) {
+        return HybridTrackerDiagnosticTestAccess::interval(*node.tracker_);
+    }
     static const diagnostics::SharedRegion *diagnostics(const DroneTrackerNode &node) { return node.diagnostic_client_ ? node.diagnostic_client_->region() : nullptr; }
     static bool controlBusy(DroneTrackerNode &node) {
         std::unique_lock<std::mutex> probe{node.control_mutex_, std::try_to_lock};
@@ -228,6 +232,25 @@ rclcpp::NodeOptions options(std::vector<rclcpp::Parameter> extra = {}) {
     result.parameter_overrides(values);
     return result;
 }
+void checkTrackerInterval() {
+    for (const std::string mode : {"Online", "Offline"}) {
+        for (int expected : {4, 2}) {
+            auto config{options({{"execution.mode", mode}, {"tracker.yolo_interval", expected}})};
+            if (expected == 4) {
+                auto values{config.parameter_overrides()};
+                values.erase(std::remove_if(values.begin(), values.end(), [](const auto &parameter) {
+                    return parameter.get_name() == "tracker.yolo_interval";
+                }), values.end());
+                config.parameter_overrides(values);
+            }
+            auto factory{std::make_unique<Factory>(std::make_shared<Trace>(), std::make_shared<SourceTrace>(),
+                                                   std::make_shared<ModelPaths>())};
+            DroneTrackerNode node{config, std::move(factory)};
+            require(DroneTrackerNodeTestAccess::interval(node) == expected, "node lost tracker interval");
+        }
+    }
+}
+
 struct Harness {
     std::shared_ptr<Trace> trace{std::make_shared<Trace>()};
     std::shared_ptr<SourceTrace> source{std::make_shared<SourceTrace>()};
@@ -2295,6 +2318,7 @@ int main(int argc, char **argv) {
             rclcpp::shutdown();
             return 0;
         }
+        checkTrackerInterval();
         calibrationConfiguration();
         configuration();
         observationEndpoints();

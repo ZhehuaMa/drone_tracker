@@ -36,7 +36,7 @@ int main(int argc, char **argv) {
         { std::ofstream output{file}; output << "drone_tracker_node:\n  ros__parameters:\n    execution.mode: Offline\n"; }
         rclcpp::NodeOptions options{};
         options.use_global_arguments(false).parameter_overrides({
-            {"execution.mode", "Offline"}, {"offline.video", std::string{argv[1]}},
+            {"execution.mode", "Offline"}, {"tracker.yolo_interval", 2}, {"offline.video", std::string{argv[1]}},
             {"offline.source_origin_ns", std::int64_t{1000000000}},
             {"offline.output_directory", (directory / "run").string()}});
         auto node{std::make_shared<rclcpp::Node>("offline_configuration_test", options)};
@@ -45,6 +45,8 @@ int main(int argc, char **argv) {
         char program[]{"offline-test"}; char flag[]{"--params-file"};
         char *arguments[]{program, flag, argument.data()};
         const auto config{offline::readConfig(*node, 3, arguments)};
+        require(node->get_node_parameters_interface()->get_parameter_overrides().at("tracker.yolo_interval")
+                    .get<std::int64_t>() == 2, "Offline consumed the shared tracker override");
         require(config.queue_capacity == 32 && config.diagnostic_mode == "basic", "Offline defaults changed");
         const auto overlay{directory / "launch-overlay.yaml"};
         { std::ofstream output{overlay}; output << "drone_tracker_node:\n  ros__parameters:\n    video_source: ignored\n"; }

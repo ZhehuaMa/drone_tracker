@@ -14,8 +14,9 @@ struct YoloPreparedRegion {
 /**
  * @brief 一次 YOLO 请求的独立帧快照，调用方独占持有。
  *
- * 按 ROI、全图、切片顺序调用 prepare。每次同步推理结束并释放结果后，
- * 才能准备下一区域；否则返回 InputBusy。方法不得被并发调用。
+ * The detector worker owns the session and prepares one ROI or full image.
+ * Its input remains alive until synchronous device access ends.
+ * Reusing input storage before release returns InputBusy.
  */
 class YoloFrameSession {
   public:

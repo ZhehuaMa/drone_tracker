@@ -13,6 +13,17 @@ paths use the parameter file's directory. Dormant Offline paths are ignored in
 Online. Mandatory unsampled Offline output capture is independent of `need_save`
 and `bag.*` sampling. Hardware capture/display/encoding settings are inactive.
 
+In Online and Offline mode, `tracker.yolo_interval` counts processed tracker
+updates. Its default of 4 makes updates 4, 8 and 12 eligible during tracking.
+Explicit settings such as 2 or the balloon template's 3 override that default.
+Acquisition offers every update. Each search uses the region of interest
+(ROI) around the expected target, or the full image if no region is available.
+A completed ROI miss reserves one full-image search on the newest waiting
+frame or the next eligible newer input. For example, a miss on 100 can add
+101 while keeping 104 due. Preparation and execution errors do not reserve
+another search. With a loss limit of 5, tracking times out after 61 updates
+without a result at interval 4, or 31 at interval 2.
+
 RK3576 templates include the complete startup `bag.*` profile. `need_save` controls
 ON/OFF message sessions; `recording.*` independently controls original-camera
 video. `bag.topics.<id>.name` selects a fixed typed input. Zero `max_hz` retains

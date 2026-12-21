@@ -15,6 +15,10 @@ struct HybridTrackerDiagnosticTestAccess {
     static cv::Rect2f bufferedTrackerBox(HybridTracker &tracker);
     static void result(HybridTracker &tracker, YoloResult result);
     static std::array<int, 3> counters(const HybridTracker &tracker);
+    /** @brief Read the interval actually passed to the tracker by the node. */
+    static int interval(const HybridTracker &tracker);
+    /** @brief Seed counters before simulating delayed detector work. */
+    static void advanceTo(HybridTracker &tracker, int count);
     static void skipSubmission(HybridTracker &tracker);
     static bool idle(const HybridTracker &tracker);
     /** @brief Observe a completed, unread result under the detector lock without consuming it. */
