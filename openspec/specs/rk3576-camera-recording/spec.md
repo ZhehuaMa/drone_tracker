@@ -64,27 +64,31 @@ RK3576 录像专属参数无效、不支持的录像输入，以及存储、编�
 
 ### Requirement: 流式视频分段可独立读取
 
-输出 SHALL 为 H.264 视频编码和 MPEG-TS 流式封装，每段为独立 `.ts` 文件。默认段长 SHALL 为 60 秒，配置范围 SHALL 为 10–600 秒。达到段长后 SHALL 在下一个 IDR 切段；IDR 是无需参考之前画面即可开始解码的关键帧。每段 SHALL 包含独立解码所需参数和流信息，MUST NOT 依赖前一段或结束时才生成的全文件索引。
-
-持续有输入时系统 SHALL 约每秒请求 IDR，并核验实际输出。系统 SHALL 不使用引入重排延迟的 B 帧。连续有输入但超过两秒没有预期 IDR SHALL 报告编码失败。默认目标码率 SHALL 为 90000000 bit/s；配置 SHALL 为编码器接受的正整数，不接受时明确失败，不静默切换软件编码或其他格式。
-
-上述输入 SHALL 指到达录像提交边界的合格相机帧。首帧 IDR 等待 SHALL 从首个合格输入开始，不从 ON 或预热开始。预热期间 SHALL 不触发缺少 IDR 的错误；持续拒收合格帧 MUST NOT 重置无进展期限。
+Segments SHALL default to 60 seconds (range 10 through 600), start with the first independent frame at or after the cut and decode without a final index or previous segment. Each MOV SHALL store its initial capture microseconds in Artist and use segment-relative presentation timestamps. Per-frame metadata SHALL retain session-relative timing and complete byte boundaries.
 
 #### Scenario: 跨段读取
-- **WHEN** 连续录制超过 60 秒并开始第二段
-- **THEN** 第二段首帧为 IDR，单独复制第二段也可用通用工具解码，首段无需第二段完成即可读取
+- **WHEN** a second segment begins
+- **THEN** it decodes independently from its first sample
 
-#### Scenario: 文件尾被截断
-- **WHEN** 测试副本在末尾视频数据中间被截断
-- **THEN** 截断前完整且解码依赖齐全的前缀仍可由通用工具读取，不要求存在正常结束标记
+#### Scenario: Defaults and gaps
+- **WHEN** no codec or quality is configured and captures are 40 ms apart
+- **THEN** hardware quality 90 MOV preserves the 40 ms difference even after dropped inputs
 
 #### Scenario: Recording starts without a bitrate override
-- **WHEN** recording is enabled for a supported SC233HGS camera and the startup configuration omits `recording.bitrate_bps`
-- **THEN** the encoder is configured with a target of `90000000` bit/s (90 Mbps)
+- **WHEN** the service restarts with h264
+- **THEN** independent .ts segments use 90 Mbps unless overridden, for example with 12000000 bit/s
 
 #### Scenario: Recording starts with an explicit bitrate
-- **WHEN** recording is enabled for a supported SC233HGS camera and the startup configuration supplies `recording.bitrate_bps=12000000`
-- **THEN** the encoder is configured with a target of `12000000` bit/s (12 Mbps)
+- **WHEN** h264 uses recording.bitrate_bps=12000000
+- **THEN** the encoder targets 12 Mbps
+
+#### Scenario: Invalid settings
+- **WHEN** the codec is unknown or JPEG quality is zero or above 100
+- **THEN** configuration fails before encoding
+
+#### Scenario: 文件尾被截断
+- **WHEN** a segment is truncated during a frame
+- **THEN** earlier complete frames remain readable in the independent prefix
 
 ### Requirement: 时间和采集身份可追溯
 
@@ -184,13 +188,11 @@ RK3576 录像专属参数无效、不支持的录像输入，以及存储、编�
 
 ### Requirement: 异常结束保留原件并明确恢复边界
 
-系统 SHALL 通过独立完成标记区分正常结束与未完成会话。重启后的检查 SHALL 保留视频原件，识别缺失或截断的附属记录，并生成单独报告。检查 SHALL 不阻塞相机 ON。生产检查 SHALL 不重编码、不转换、不重写视频；文件结构前缀检查 MUST NOT 被报告为完整解码通过。
-
-本能力 MUST NOT 新增离线转换工具或扩展现有回放解码能力。文档 SHALL 明确新 H.264/TS 文件不保证被当前 MJPEG 回放入口接受。原始时间记录 SHALL 继续保存，不因没有回放扩展而省略。
+Inspection SHALL preserve original files, distinguish incomplete sessions through completion markers and report missing or truncated records and commit boundaries separately without blocking camera startup. It MUST NOT rewrite or transcode recordings or claim decode success from prefix checks. Both formats SHALL retain timing for offline replay. The dedicated MJPEG input need not support H.264.
 
 #### Scenario: 未完成会话重新启动
-- **WHEN** 上次录制中止且当前目录含无完成标记的 TS 和截断的帧记录
-- **THEN** 新轮使用新目录，旧视频保持不变，检查报告区分完整记录、未知尾部和最后成功提交边界
+- **WHEN** an incomplete TS or MOV and truncated frame log remain
+- **THEN** recording creates a fresh directory and inspection distinguishes complete records, unknown tail and last commit
 
 ### Requirement: 非断电验收明确性能与证据限制
 
@@ -315,3 +317,17 @@ Startup counters SHALL separate preparation omissions, recording rejections, pen
 #### Scenario: Written coverage is verified
 - **WHEN** exact startup source identities match saved frame records and video readback confirms the corresponding frames
 - **THEN** the verification result can report verified-written coverage for those sources
+
+### Requirement: Hardware codec selection
+Enabled recording SHALL default to Rockchip hardware MJPEG (one independent JPEG per frame) in fragmented MOV files with recording.jpeg_quality from 1 through 100, default 90. Startup recording.codec SHALL accept only mjpeg and h264. Invalid settings or hardware failures SHALL fail explicitly without software fallback.
+
+#### Scenario: H.264 keyframes
+- **WHEN** H.264 is selected
+- **THEN** MPEG-TS uses a positive bitrate (default 90000000), no B frames and verified independent keyframes (IDR) requested about once per second. Its two-second IDR deadline starts with qualified input, excludes warmup and cannot be reset by rejection.
+
+### Requirement: Live codec comparison
+Validation SHALL compare matched short intervals per codec on the same development board with tracking, diagnostics, ROS topic capture, display and board resource monitoring enabled. It SHALL report timing offsets, drops, service impact, storage use and limits of the evidence.
+
+#### Scenario: Check shared timeline
+- **WHEN** a saved frame also appears in diagnostics and a frame-stamped ROS message
+- **THEN** decoded timing agrees within container precision and the original capture time matches across records, with receipt-only topics assessed separately

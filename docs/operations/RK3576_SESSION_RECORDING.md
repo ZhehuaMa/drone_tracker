@@ -9,7 +9,7 @@ policy and session handles. One dedicated ROS executor runs its callbacks. An
 executor is the scheduler that invokes subscription callbacks. The manager uses
 a callback group that the main tracker executor cannot attach automatically.
 One `BagSession` worker exclusively opens, writes and closes each SQLite bag.
-There is no additional bag-recorder service. Original-camera H.264/TS recording
+There is no additional bag-recorder service. Original-camera MJPEG/MOV or H.264/TS recording
 still uses its independent `recording.*` settings and process.
 
 ## CPU placement and installation

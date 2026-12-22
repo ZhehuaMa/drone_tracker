@@ -995,18 +995,22 @@ void DroneTrackerNode::setup(PlatformFactory &factory)
     if (recording.enabled) { throw std::invalid_argument("Independent recording requires RK3576 SC233HGS"); }
 #endif
     recording.directory = get_parameter("recording.directory").as_string();
+    recording.codec = get_parameter("recording.codec").as_string();
+    recording.jpeg_quality = get_parameter("recording.jpeg_quality").as_int();
     recording.bitrate_bps = get_parameter("recording.bitrate_bps").as_int();
     const auto segment{get_parameter("recording.segment_seconds").as_int()};
     const auto interval{get_parameter("recording.sync_interval_ms").as_int()};
     const auto maximum{get_parameter("recording.max_total_bytes").as_int()};
     const auto minimum{get_parameter("recording.min_free_bytes").as_int()};
     const bool invalid_recording{segment < 10 || segment > 600 || (interval != 500 && interval != 1000 && interval != 2000)
+        || !recording.validCodecSettings()
         || recording.bitrate_bps <= 0 || recording.bitrate_bps > INT32_MAX || maximum <= 0 || minimum <= 0};
     if (invalid_recording) {
 #ifndef DRONE_TRACKER_RK3576
         throw std::invalid_argument("Invalid recording numeric startup parameter");
 #else
-        recording.preparation_error = "Invalid recording numeric startup parameter";
+        recording.preparation_error = recording.validCodecSettings() ? "Invalid recording numeric startup parameter"
+            : "Expected recording.codec mjpeg or h264 and recording.jpeg_quality 1..100";
 #endif
     }
     if (!invalid_recording) {

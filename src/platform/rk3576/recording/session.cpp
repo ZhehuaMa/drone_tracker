@@ -54,6 +54,7 @@ std::string configJson(const FrameSourceConfig &config, const CameraFormat &f, s
     out << "{\"directory\":" << quote(c.directory) << ",\"identity\":" << quote(c.identity)
         << ",\"board_hostname\":" << quote(board.nodename) << ",\"board_model\":" << quote(model.data())
         << ",\"kernel\":" << quote(board.release) << ",\"architecture\":" << quote(board.machine)
+        << ",\"codec\":" << quote(c.codec) << ",\"jpeg_quality\":" << c.jpeg_quality
         << ",\"bitrate_bps\":" << c.bitrate_bps << ",\"segment_seconds\":" << c.segment_seconds
         << ",\"sync_interval_ms\":" << c.sync_interval_ms << ",\"max_total_bytes\":" << c.max_total_bytes
         << ",\"min_free_bytes\":" << c.min_free_bytes << ",\"round\":" << round
@@ -81,7 +82,8 @@ void validateConfig(const FrameSourceConfig &config) {
     if (config.type != FrameSourceType::Camera || config.camera_sensor_model != CameraSensorModel::Sc233hgs) {
         throw std::invalid_argument("Independent recording requires RK3576 SC233HGS camera");
     }
-    if (!std::filesystem::path{c.directory}.is_absolute() || c.bitrate_bps <= 0 || c.bitrate_bps > INT32_MAX
+    if (!c.validCodecSettings() || !std::filesystem::path{c.directory}.is_absolute()
+        || c.bitrate_bps <= 0 || c.bitrate_bps > INT32_MAX
         || c.segment_seconds < 10 || c.segment_seconds > 600
         || (c.sync_interval_ms != 500 && c.sync_interval_ms != 1000 && c.sync_interval_ms != 2000)
         || !c.max_total_bytes || !c.min_free_bytes) {

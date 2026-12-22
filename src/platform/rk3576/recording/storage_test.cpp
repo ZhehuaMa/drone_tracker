@@ -63,9 +63,46 @@ void tickAfterInterval(Storage &storage) {
     std::this_thread::sleep_for(std::chrono::milliseconds{510}); storage.tick();
 }
 CameraRecordingConfig config(const std::filesystem::path &root) {
-    CameraRecordingConfig out{}; out.enabled = true; out.directory = root.string(); out.sync_interval_ms = 500;
+    CameraRecordingConfig out{}; out.codec = "h264";
+    out.enabled = true; out.directory = root.string(); out.sync_interval_ms = 500;
     out.min_free_bytes = 1; out.max_total_bytes = 32 * 1024 * 1024; out.segment_seconds = 10;
     return out;
+}
+void jpegSegments(const std::filesystem::path &root) {
+    auto settings{config(root / "jpeg")};
+    settings.codec = "mjpeg";
+    for (const auto quality : {0, 1, 90, 100, 101}) {
+        settings.jpeg_quality = quality;
+        require(settings.validCodecSettings() == (quality > 0 && quality <= 100), "JPEG quality boundary");
+    }
+    settings.jpeg_quality = 90;
+    settings.codec = "unknown";
+    require(!settings.validCodecSettings(), "Invalid codec accepted");
+    settings.codec = "mjpeg";
+    RecordingSlots slots{64, 48, 1};
+    Storage storage{settings, {64, 48}, 1, "{}", slots.header()};
+    for (const auto pts : {0, 30000, 10000000}) {
+        auto sample{fixture(pts)};
+        sample.bytes = {0xff, 0xd8, 0xff, 0xd9}; // Only test container boundaries here.
+        storage.writeFrame(sample, pts == 30000 ? 9970000 : 30000);
+    }
+    storage.finish("{\"failed\":false}");
+    require(slots.header().synced.load() == 3, "MJPEG final sync missing");
+    for (const auto *stem : {"000001", "000002"}) {
+        const auto base{storage.directory() + "/" + stem};
+        std::ifstream lines{base + ".frames.jsonl"};
+        std::ifstream video{base + ".mov", std::ios::binary};
+        std::string line{};
+        std::uint64_t end{};
+        while (std::getline(lines, line)) {
+            const auto next{std::stoull(line.substr(line.find("\"video_end\":") + 12))};
+            require(next > end, "MOV fragment missing");
+            end = next;
+            video.seekg(end - 2);
+            require(video.get() == 0xff && video.get() == 0xd9, "Incorrect JPEG boundary");
+        }
+        require(end && end == std::filesystem::file_size(base + ".mov"), "Unexpected MOV tail");
+    }
 }
 void successful(const std::filesystem::path &root, const std::string &mode) {
     RecordingSlots slots{1920, 1200, 1};
@@ -162,6 +199,7 @@ int main(int argc, char **argv) {
                                       "dir_sync", "free_space"}) {
             failure(root, mode);
         }
+        jpegSegments(root);
         zeroFrames(root);
         evidenceProtection(root);
         std::cout << "Storage ordering, short write, EINTR, EIO, ENOSPC, sync failure and zero-frame tests passed\n";

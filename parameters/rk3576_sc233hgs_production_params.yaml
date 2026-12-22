@@ -185,6 +185,8 @@ drone_tracker_node:
     recording:
       enabled: true
       directory: /var/lib/drone_tracker/recordings
+      codec: mjpeg  # mjpeg (MOV) or h264 (MPEG-TS). Restart after changing.
+      jpeg_quality: 90  # MJPEG only, 1 to 100
       bitrate_bps: 90000000
       segment_seconds: 60
       sync_interval_ms: 1000

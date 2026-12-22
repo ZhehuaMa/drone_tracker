@@ -15,6 +15,11 @@ for name, arguments in (("duplicate.mkv", ["-vf", "setpts=floor(N/2)/60/TB", "-v
                         ("missing.h264", ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-f", "h264"])):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pixel_format", "gray", "-video_size", "64x48",
                     "-framerate", "60", "-i", "pipe:0", *arguments, str(path.parent / name)], input=pixels, check=True)
+# A missing capture leaves a real gap in the video clock.
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=size=64x48:rate=50",
+                "-frames:v", "3", "-vf", "setpts=N*N", "-vsync", "0", "-threads", "1", "-c:v", "mjpeg",
+                "-movflags", "empty_moov+frag_keyframe+default_base_moof", "-video_track_timescale", "1000000",
+                "-metadata", "artist=123456", str(path.parent / "gap.mov")], check=True)
 segments = []
 for width in (64, 80):
     segment = path.parent / f"segment-{width}.ts"

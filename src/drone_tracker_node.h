@@ -134,6 +134,8 @@ private:
         declare_parameter<std::string>("diagnostics.socket", "/run/drone_tracker/diagnostics.sock");
         declare_parameter<bool>("recording.enabled", false);
         declare_parameter<std::string>("recording.directory", "/var/lib/drone_tracker/recordings");
+        declare_parameter<std::string>("recording.codec", "mjpeg");
+        declare_parameter<std::int64_t>("recording.jpeg_quality", 90);
         declare_parameter<std::int64_t>("recording.bitrate_bps", CameraRecordingConfig::DEFAULT_BITRATE_BPS);
         declare_parameter<std::int64_t>("recording.segment_seconds", 60);
         declare_parameter<std::int64_t>("recording.sync_interval_ms", 1000);

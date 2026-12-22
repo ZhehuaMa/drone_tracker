@@ -16,6 +16,7 @@ extern char **environ;
 #include <fstream>
 #include <iostream>
 #include <iomanip>
+#include <string_view>
 #include <thread>
 
 #include <yaml-cpp/yaml.h>
@@ -82,6 +83,41 @@ std::uint64_t packetPrefix(const std::filesystem::path &path) {
     if (file.bad()) { throw std::runtime_error("TS evidence read failed"); }
     return prefix;
 }
+/** @brief Check top-level MOV box boundaries only. The writer emits one small fragment per frame. */
+std::uint64_t movPrefix(const std::filesystem::path &path, std::uint64_t limit) {
+    std::ifstream file{path, std::ios::binary};
+    if (!file) { throw std::runtime_error("Cannot read MOV evidence"); }
+    std::uint64_t offset{}, prefix{};
+    bool initialized{}, pending{};
+    for (unsigned boxes{}; boxes < 2100000 && offset < limit; ++boxes) {
+        std::array<char, 8> header{};
+        if (limit - offset < header.size() || !file.read(header.data(), header.size())) { break; }
+        std::uint64_t size{};
+        for (unsigned i{}; i < 4; ++i) {
+            size = (size << 8) | static_cast<unsigned char>(header[i]);
+        }
+        if (size < header.size() || size > limit - offset) { break; }
+        const std::string_view type{header.data() + 4, 4};
+        offset += size;
+        if (pending) {
+            if (type != "mdat" || size == header.size()) { break; }
+            prefix = offset;
+            pending = false;
+        } else if (type == "moov" && !initialized) {
+            initialized = true;
+        } else if (type == "moof" && initialized) {
+            pending = true;
+        } else if (type == "mfra" && prefix) {
+            prefix = offset;
+            break;
+        } else if (type != "ftyp" && type != "free" && type != "wide") {
+            break;
+        }
+        file.seekg(static_cast<std::streamoff>(offset));
+    }
+    if (file.bad()) { throw std::runtime_error("MOV evidence read failed"); }
+    return prefix;
+}
 /** @brief Use the installed general decoder, with bounded output and a 180-second process budget. */
 std::uint64_t decodedFrames(const std::filesystem::path &path) {
     std::array<int, 2> pipe{};
@@ -91,7 +127,8 @@ std::uint64_t decodedFrames(const std::filesystem::path &path) {
     ::posix_spawn_file_actions_adddup2(&actions, pipe[1], STDOUT_FILENO);
     const auto input{path.string()};
     const char *arguments[]{"ffmpeg", "-v", "error", "-xerror", "-nostdin", "-i", input.c_str(),
-        "-map", "0:v:0", "-vsync", "0", "-progress", "pipe:1", "-nostats", "-f", "null", "-", nullptr};
+        "-map", "0:v:0", "-vsync", "0", "-enc_time_base", "1:1000000",
+        "-progress", "pipe:1", "-nostats", "-f", "null", "-", nullptr};
     pid_t pid{};
     const int spawned{::posix_spawnp(&pid, "ffmpeg", &actions, nullptr,
         const_cast<char **>(arguments), environ)};
@@ -134,6 +171,9 @@ std::string inspectSession(const std::filesystem::path &path, bool verify_video)
     const auto commits{checkLines(path / "commits.jsonl")};
     const auto events{checkLines(path / "events.jsonl")};
     const auto manifest{readObject(path / "session.json")};
+    const auto codec{manifest.IsMap() && manifest["codec"] ? manifest["codec"].as<std::string>() : "h264"};
+    if (codec != "h264" && codec != "mjpeg") { throw std::runtime_error("Unknown recording codec"); }
+    const auto extension{codec == "mjpeg" ? ".mov" : ".ts"};
     const auto completion{readObject(path / "complete.json")};
     const auto camera{readObject(path / "camera.json")};
     const auto startup{camera.IsMap() && camera["startup"] ? camera["startup"] : YAML::Node{}};
@@ -160,6 +200,7 @@ std::string inspectSession(const std::filesystem::path &path, bool verify_video)
     }
     std::ostringstream out{};
     out << "{\"session\":" << quote(path.filename().string())
+        << ",\"codec\":" << quote(codec)
         << ",\"normal_marker_present\":" << (std::filesystem::exists(path / "complete.json") ? "true" : "false")
         << ",\"manifest_valid_object\":" << (manifest.IsMap() ? "true" : "false")
         << ",\"completion_valid_object\":" << (completion.IsMap() ? "true" : "false")
@@ -175,11 +216,11 @@ std::string inspectSession(const std::filesystem::path &path, bool verify_video)
             const auto end{commits.last["video_end"].as<std::uint64_t>()};
             const auto timestamp{commits.last["last_frame_us"].as<std::int64_t>()};
             std::ostringstream name{};
-            name << std::setw(6) << std::setfill('0') << segment << ".ts";
+            name << std::setw(6) << std::setfill('0') << segment << extension;
             const auto video{path / name.str()};
             const bool boundary_exists{std::filesystem::is_regular_file(video)
                 && !std::filesystem::is_symlink(video) && end <= std::filesystem::file_size(video)
-                && end % 188 == 0};
+                && end > 0 && (codec == "mjpeg" ? movPrefix(video, end) == end : end % 188 == 0)};
             out << "{\"segment\":" << segment << ",\"video_end\":" << end
                 << ",\"last_frame_us\":" << timestamp << ",\"video_boundary_exists\":"
                 << (boundary_exists ? "true" : "false") << '}';
@@ -192,12 +233,14 @@ std::string inspectSession(const std::filesystem::path &path, bool verify_video)
         if (entry.is_symlink()) { throw std::runtime_error("Symlink in recording evidence rejected"); }
         if (!entry.is_regular_file()) { continue; }
         const auto name{entry.path().filename().string()};
-        const bool video{entry.path().extension() == ".ts"};
+        const bool mov{entry.path().extension() == ".mov"};
+        const bool video{mov || entry.path().extension() == ".ts"};
         const bool frames{name.size() >= 13 && name.substr(name.size() - 13) == ".frames.jsonl"};
         if (!video && !frames) { continue; }
         if (!first) { out << ','; } first = false;
         out << "{\"name\":" << quote(name) << ",\"bytes\":" << entry.file_size();
-        if (video) { out << ",\"ts_packet_prefix_bytes\":" << packetPrefix(entry.path()); }
+        if (mov) { out << ",\"mov_fragment_prefix_bytes\":" << movPrefix(entry.path(), entry.file_size()); }
+        else if (video) { out << ",\"ts_packet_prefix_bytes\":" << packetPrefix(entry.path()); }
         else {
             std::array<bool, 2> segment_matches{};
             const auto lines{checkLines(entry.path(), [&](const YAML::Node &frame, std::uint64_t) {
@@ -221,7 +264,7 @@ std::string inspectSession(const std::filesystem::path &path, bool verify_video)
                 }
             })};
             if (verify_video && !lines.damaged && (segment_matches[0] || segment_matches[1])) {
-                const auto video{entry.path().parent_path() / (name.substr(0, name.size() - 13) + ".ts")};
+                const auto video{entry.path().parent_path() / (name.substr(0, name.size() - 13) + extension)};
                 if (!std::filesystem::is_symlink(video) && decodedFrames(video) == lines.complete) {
                     for (std::size_t i{}; i < sources.size(); ++i) { readable[i] = readable[i] || segment_matches[i]; }
                 }

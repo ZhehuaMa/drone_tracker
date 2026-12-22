@@ -35,7 +35,10 @@ invalid stamps. Use `bag.observations.max_hz` for ordinary target boxes. All rec
 settings require restart. See the [session recording guide](../docs/operations/RK3576_SESSION_RECORDING.md)
 for the catalog, protected events, image byte limits, queue limits and storage policy.
 
-`recording.bitrate_bps` sets the original-camera video encoder target in bits per second.
+Enabled SC233HGS recording defaults to `recording.codec: mjpeg` (hardware JPEG in MOV).
+Set `recording.jpeg_quality` from 1 to 100, default 90. To retain H.264 in MPEG-TS,
+set `recording.codec: h264` and restart the service. A bitrate alone does not select H.264.
+`recording.bitrate_bps` sets the H.264 target in bits per second.
 The default is `90000000` (90 Mbps). An explicit startup value takes precedence.
 See the [camera recording guide](../src/platform/rk3576/recording/README.md#build-and-enable) for storage estimates.
 

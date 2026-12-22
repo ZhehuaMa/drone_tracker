@@ -100,6 +100,11 @@ int main(int argc, char **argv) {
             require(cache.frames[index].gray.at<unsigned char>(0, 0) == index, "decoded luminance changed");
         }
         rejects([&] { offline::prepareVideo(argv[1], 0, offline::monotonicNs() - 1, cancelled); }, "expired preparation ran");
+        const auto motion{offline::prepareVideo(std::filesystem::path{argv[1]}.parent_path() / "gap.mov",
+            1000000000, offline::monotonicNs() + 10000000000, cancelled)};
+        require(motion.frames.size() == 3 && motion.frames[0].relative_ns == 1000000000
+            && motion.frames[1].relative_ns == 1020000000 && motion.frames[2].relative_ns == 1080000000,
+            "Fragmented camera MOV lost the capture gap or replay offset");
         int allocations{};
         rejects([&] { offline::prepareVideo(argv[1], 0, offline::monotonicNs() + 10000000000, cancelled,
             [&](int height, int width) {

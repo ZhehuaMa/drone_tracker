@@ -497,6 +497,7 @@ void configuration() {
     for (const auto &parameter : std::vector<rclcpp::Parameter>{{"use_sim_time", true}, {"camera.fx", 200.0},
         {"tracker.enable_dcf", true}, {"video_source", "other.mov"}, {"need_save", true},
         {"osd.enabled", true}, {"osd.timing_enabled", true}, {"osd.render_path", "cached-overlay"}, {"osd.width", 1280}, {"recording.enabled", true},
+        {"recording.codec", "h264"}, {"recording.jpeg_quality", 84},
         {"recording.directory", "/var/lib/drone_tracker/other"}, {"recording.bitrate_bps", 8000000},
         {"recording.segment_seconds", 30}, {"recording.sync_interval_ms", 500},
         {"recording.max_total_bytes", 1000000}, {"recording.min_free_bytes", 1000000}}) {
@@ -816,8 +817,11 @@ void independentCameraRecording() {
         Harness override{options({{"video_source", "/dev/video10"}, {"mv_camera.sensor_model", "sc233hgs"},
             {"mv_camera.capture_mode", "continuous"}, {"mv_camera.trigger_rate_hz", 0.0},
             {"mv_camera.media_device", "/dev/media0"}, {"mv_camera.sensor_entity", "sc233hgs test"},
-            {"recording.enabled", true}, {"recording.bitrate_bps", 12000000}})};
+            {"recording.enabled", true}, {"recording.codec", "h264"}, {"recording.jpeg_quality", 84},
+            {"recording.bitrate_bps", 12000000}})};
         require(override.source->config.camera_recording.enabled
+            && override.source->config.camera_recording.codec == "h264"
+            && override.source->config.camera_recording.jpeg_quality == 84
             && override.source->config.camera_recording.bitrate_bps == 12000000,
             "Explicit recording bitrate was not forwarded");
     }
@@ -833,6 +837,8 @@ void independentCameraRecording() {
                 {"recording.enabled", true}, {"osd.enabled", display_enabled}, {"visualized_result", images}}),
                 {}, [&](const char *) { ++bag_operations; }, {}, std::make_unique<TestDisplay>(display)};
             require(h.source->config.camera_recording.enabled
+                && h.source->config.camera_recording.isMjpeg()
+                && h.source->config.camera_recording.jpeg_quality == 90
                 && h.source->config.camera_recording.bitrate_bps == 90000000
                 && h.source->config.camera_recording.sync_interval_ms == 1000,
                 "Recording startup configuration not forwarded");

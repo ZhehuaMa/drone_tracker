@@ -155,15 +155,16 @@ struct Storage::Impl {
     void flush() {
         avio_flush(avio);
         if (!callback_error.empty()) { throw std::runtime_error(callback_error); }
-        avCheck(avio->error, "TS output");
+        avCheck(avio->error, "video output");
     }
     void openSegment(const EncodedFrame &frame) {
         if (!frame.idr) { throw std::runtime_error("New recording segment requires IDR"); }
         std::ostringstream name{};
         name << std::setw(6) << std::setfill('0') << ++segment;
         stem = name.str(); offset = 0; segment_frames = 0; segment_start_us = frame.pts_us;
-        video.reset(create(stem + ".ts")); frames.reset(create(stem + ".frames.jsonl"));
-        avCheck(avformat_alloc_output_context2(&mux, nullptr, "mpegts", nullptr), "create TS muxer");
+        const bool jpeg{config.isMjpeg()};
+        video.reset(create(stem + (jpeg ? ".mov" : ".ts"))); frames.reset(create(stem + ".frames.jsonl"));
+        avCheck(avformat_alloc_output_context2(&mux, nullptr, jpeg ? "mov" : "mpegts", nullptr), "create muxer");
         auto *buffer{static_cast<unsigned char *>(av_malloc(32768))};
         if (!buffer) { throw std::bad_alloc{}; }
         avio = avio_alloc_context(buffer, 32768, 1, this, nullptr, &writePacket, nullptr);
@@ -172,18 +173,24 @@ struct Storage::Impl {
         mux->avoid_negative_ts = 0; // FFmpeg 4.4 的禁用值；保留首帧 PTS=0，不移动时间轴。
         auto *stream{avformat_new_stream(mux, nullptr)};
         if (!stream) { throw std::bad_alloc{}; }
-        stream->time_base = {1, 90000};
+        stream->time_base = {1, jpeg ? 1000000 : 90000};
         auto *codec{stream->codecpar};
-        codec->codec_type = AVMEDIA_TYPE_VIDEO; codec->codec_id = AV_CODEC_ID_H264;
+        codec->codec_type = AVMEDIA_TYPE_VIDEO; codec->codec_id = jpeg ? AV_CODEC_ID_MJPEG : AV_CODEC_ID_H264;
         codec->width = format.width; codec->height = format.height;
         codec->color_range = AVCOL_RANGE_JPEG; codec->color_space = AVCOL_SPC_UNSPECIFIED;
         AVDictionary *options{};
-        av_dict_set(&options, "mpegts_flags", "+resend_headers", 0);
-        av_dict_set(&options, "mpegts_copyts", "1", 0);
-        av_dict_set(&options, "muxdelay", "0", 0);
+        if (jpeg) {
+            avCheck(av_dict_set_int(&mux->metadata, "artist", frame.identity.timestamp_us, 0), "set capture origin");
+            avCheck(av_dict_set(&options, "movflags", "empty_moov+frag_custom+default_base_moof+skip_trailer", 0),
+                    "configure fragmented MOV");
+        } else {
+            av_dict_set(&options, "mpegts_flags", "+resend_headers", 0);
+            av_dict_set(&options, "mpegts_copyts", "1", 0);
+            av_dict_set(&options, "muxdelay", "0", 0);
+        }
         const int result{avformat_write_header(mux, &options)};
         av_dict_free(&options);
-        avCheck(result, "write TS header"); flush();
+        avCheck(result, "write video header"); flush();
         syncFile(video.value); syncFile(frames.value); syncDirectory(session.value);
     }
     void sync() {
@@ -212,7 +219,7 @@ struct Storage::Impl {
     }
     void closeSegment() {
         if (!mux) { return; }
-        avCheck(av_write_trailer(mux), "TS trailer"); flush(); sync();
+        avCheck(av_write_trailer(mux), "video trailer"); flush(); sync();
         marker(stem + ".complete.json", "{\"frames\":" + std::to_string(segment_frames)
             + ",\"video_end\":" + std::to_string(offset) + "}");
         closeMux(); video.reset(); frames.reset();
@@ -258,7 +265,7 @@ Storage::Storage(CameraRecordingConfig config, CameraFormat format, std::uint64_
 }
 Storage::~Storage() = default;
 const std::string &Storage::directory() const { return impl_->directory; }
-void Storage::writeFrame(const EncodedFrame &frame) {
+void Storage::writeFrame(const EncodedFrame &frame, std::int64_t duration_us) {
     auto &s{*impl_};
     if (frame.identity.round != s.round || frame.pts_us <= s.last_pts_us) {
         throw std::runtime_error("Recording frame round or PTS order mismatch");
@@ -270,16 +277,26 @@ void Storage::writeFrame(const EncodedFrame &frame) {
     AVPacket packet{};
     packet.data = const_cast<std::uint8_t *>(frame.bytes.data()); packet.size = frame.bytes.size();
     packet.stream_index = 0;
-    packet.pts = av_rescale_q(frame.pts_us, {1, 1000000}, s.mux->streams[0]->time_base);
+    const auto pts90k{av_rescale_q(frame.pts_us, {1, 1000000}, {1, 90000})};
+    if (s.config.isMjpeg()) {
+        if (duration_us <= 0 || duration_us > INT32_MAX || s.mux->streams[0]->time_base.den != 1000000) {
+            throw std::runtime_error("Invalid MOV sample timing");
+        }
+        packet.pts = frame.pts_us - s.segment_start_us;
+        packet.duration = duration_us;
+    } else {
+        packet.pts = pts90k;
+    }
     packet.dts = packet.pts; packet.pos = -1;
     if (frame.idr) { packet.flags |= AV_PKT_FLAG_KEY; }
-    avCheck(av_write_frame(s.mux, &packet), "write complete TS frame");
+    avCheck(av_write_frame(s.mux, &packet), "write video frame");
+    if (s.config.isMjpeg()) { avCheck(av_write_frame(s.mux, nullptr), "flush MOV fragment"); }
     s.flush(); // 逐包交付实际 fd 后才登记完整帧边界；不使用编码产包位置冒充文件位置。
     if (s.pending.size() >= 512) { throw std::runtime_error("Unsynced frame metadata exceeds bound"); }
     s.pending.push_back("{" + identityFields(frame.identity) + ",\"pts_us\":" + std::to_string(frame.pts_us)
         + ",\"encoded_monotonic_us\":" + std::to_string(frame.encoded_monotonic_us)
         + ",\"first_qualified_input_monotonic_us\":" + std::to_string(s.status.first_input_mono_us.load())
-        + ",\"pts_90k\":" + std::to_string(packet.pts) + ",\"segment\":" + std::to_string(s.segment)
+        + ",\"pts_90k\":" + std::to_string(pts90k) + ",\"segment\":" + std::to_string(s.segment)
         + ",\"segment_frame\":" + std::to_string(s.segment_frames)
         + ",\"video_end\":" + std::to_string(s.offset) + ",\"idr\":" + (frame.idr ? "true" : "false") + "}\n");
     ++s.frame_count; ++s.segment_frames; s.last_frame_us = frame.identity.timestamp_us; s.last_pts_us = frame.pts_us;

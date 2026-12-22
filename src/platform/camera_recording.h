@@ -12,6 +12,12 @@ struct CameraRecordingConfig {
 
     bool enabled{false};
     std::string directory{"/var/lib/drone_tracker/recordings"};
+    std::string codec{"mjpeg"};
+    std::int64_t jpeg_quality{90};
+    bool isMjpeg() const { return codec == "mjpeg"; }
+    bool validCodecSettings() const {
+        return (isMjpeg() || codec == "h264") && jpeg_quality >= 1 && jpeg_quality <= 100;
+    }
     std::int64_t bitrate_bps{DEFAULT_BITRATE_BPS};
     int segment_seconds{60};
     int sync_interval_ms{1000};

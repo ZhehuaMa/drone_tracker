@@ -87,19 +87,25 @@ int main() {
         }
         CameraRecordingConfig config{};
         config.enabled = true; config.directory = values["directory"].as<std::string>();
+        config.codec = values["codec"].as<std::string>();
+        config.jpeg_quality = values["jpeg_quality"].as<std::int64_t>();
+        if (!config.validCodecSettings()) { throw std::invalid_argument("Invalid camera recording codec or quality"); }
         config.identity = values["identity"].as<std::string>(); config.bitrate_bps = values["bitrate_bps"].as<std::int64_t>();
         config.segment_seconds = values["segment_seconds"].as<int>();
         config.sync_interval_ms = values["sync_interval_ms"].as<int>();
         config.max_total_bytes = values["max_total_bytes"].as<std::uint64_t>();
         config.min_free_bytes = values["min_free_bytes"].as<std::uint64_t>();
         auto &h{slots->header()};
-        Encoder encoder{format, values["fps"].as<int>(), config.bitrate_bps};
+        Encoder encoder{format, values["fps"].as<int>(), config};
         Storage storage{config, format, round, manifest, h};
         if (storage.directory().size() >= h.session_path.size()) { throw std::runtime_error("Session path too long"); }
         std::copy(storage.directory().begin(), storage.directory().end(), h.session_path.begin());
         Queue queue{};
         std::thread writer{[&] {
             try {
+                // A MOV fragment needs its duration before the write. Keep lookahead inside the bounded queue.
+                const std::size_t lookahead{config.isMjpeg() ? 1U : 0U};
+                std::int64_t duration_us{1000000 / values["fps"].as<int>()};
                 while (true) {
                     EncodedFrame frame{};
                     std::deque<RecordingSlots::Event> events{};
@@ -107,16 +113,22 @@ int main() {
                     {
                         std::unique_lock<std::mutex> lock{queue.mutex};
                         queue.changed.wait_for(lock, std::chrono::milliseconds{100}, [&] {
-                            return queue.stopping || !queue.frames.empty() || !queue.events.empty();
+                            return queue.stopping || queue.frames.size() > lookahead || !queue.events.empty();
                         });
                         events.swap(queue.events);
-                        if (!queue.frames.empty()) { frame = std::move(queue.frames.front()); queue.frames.pop_front(); }
+                        if (queue.frames.size() > lookahead || (queue.stopping && !queue.frames.empty())) {
+                            frame = std::move(queue.frames.front());
+                            queue.frames.pop_front();
+                            if (lookahead && !queue.frames.empty()) {
+                                duration_us = queue.frames.front().pts_us - frame.pts_us;
+                            }
+                        }
                         stopping = queue.stopping && queue.frames.empty() && frame.bytes.empty();
                     }
                     if (h.failure.load()) { return; }
                     for (const auto &event : events) { storage.writeEvent(event); }
                     if (!frame.bytes.empty()) {
-                        storage.writeFrame(frame);
+                        storage.writeFrame(frame, duration_us);
                         std::lock_guard<std::mutex> lock{queue.mutex};
                         queue.bytes -= frame.bytes.size();
                     }

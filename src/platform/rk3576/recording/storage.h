@@ -22,7 +22,7 @@ public:
     Storage(CameraRecordingConfig config, CameraFormat format, std::uint64_t round,
             std::string manifest, RecordingSlots::Header &status, std::shared_ptr<FileIo> io = {});
     ~Storage();
-    void writeFrame(const EncodedFrame &frame);
+    void writeFrame(const EncodedFrame &frame, std::int64_t duration_us = 0);
     void writeEvent(const RecordingSlots::Event &event);
     void tick();
     void finish(const std::string &camera_summary);
