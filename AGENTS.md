@@ -2,10 +2,22 @@
 
 Before development or builds, read [AGENTS.local.md](AGENTS.local.md) if present.
 
-## Branches and OpenSpec
+## Branches
 
 - Develop on `rk3576` unless the task selects another branch. Investigate behavior differences with `git show jetson:<path>` or a branch diff.
-- For an RK3576 feature, architecture, interface, or observable behavior change, inspect [active OpenSpec changes](openspec/changes/) before editing code. Continue a matching change or complete a new proposal, design, specifications, and `tasks.md` before implementation. Require an approved change to alter external behavior or tracking algorithm semantics. Verify the implementation against all planning artifacts before synchronizing specifications or archiving the change.
+
+## OpenSpec workflow for code changes
+
+Follow these steps in order whenever you write or modify code, in the main worktree or a linked Git worktree. Apply the stage transitions and confirmation rules below when a skill's defaults differ.
+
+1. **Explore.** Use `openspec-explore` before editing code. Review the behavior defined in [main specs](openspec/specs/) and identify what each unarchived [change](openspec/changes/) covers. List its delta specs, which describe changes to the main specs. For each delta requirement, check the main spec for synchronization and the source for a corresponding implementation.
+2. **Choose one planning path.** Use `openspec-update-change` to revise a closely related active change without a separate confirmation. Examples include fixing a bug in that change or revising its design or delta requirements. Use `openspec-propose` to create a new change when the task has little or no connection to any active change, as with an independent feature. Record the requested outcome and design in the chosen change and complete its proposal, design, delta specs, and `tasks.md` before editing code.
+3. **Implement.** Once planning is complete, continue the same code task with `openspec-apply-change` on the selected change.
+4. **Verify and fix.** Use `openspec-verify-fix-loop` on the same change. Check the implementation against all planning artifacts and repeat verification after fixes until no CRITICAL or WARNING findings remain.
+5. **Sync and commit.** Use `openspec-sync-specs` to merge the verified delta specs into the main specs. Stage only files from the current task with `git add`. Use `git-commit-message` to write the commit message and commit without a separate confirmation.
+6. **Leave the change active.** Reserve `openspec-archive-change` for an explicit user request to archive the change.
+
+Decide whether to split and delegate work, favoring a fresh sub-agent for each loosely related subtask that needs no context from other work and supplies none to later steps, and keeping closely related or context-dependent steps with the same agent.
 
 ## Change review
 
